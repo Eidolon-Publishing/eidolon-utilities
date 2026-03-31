@@ -131,8 +131,10 @@ function registerCriteriaCacheInvalidationHooks() {
       const touchesPresets = hasOwnPath(change, `flags.${MODULE_ID}.${"presets"}`);
       const touchesLightCriteria = documentName === "AmbientLight"
         && hasOwnPath(change, `flags.${MODULE_ID}.${"lightCriteria"}`);
+      const touchesWallCriteria = documentName === "Wall"
+        && hasOwnPath(change, `flags.${MODULE_ID}.${"wallCriteria"}`);
 
-      if (!touchesPresets && !touchesLightCriteria) return;
+      if (!touchesPresets && !touchesLightCriteria && !touchesWallCriteria) return;
 
       invalidatePlaceableScene(doc?.parent ?? null, doc ?? null);
     });

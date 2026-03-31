@@ -7,6 +7,7 @@
 import { MODULE_ID } from "./constants.js";
 import { resolveRules } from "./resolver.js";
 import { convertLightCriteriaStateToPresets } from "../../light-criteria/core/storage.js";
+import { convertWallCriteriaStateToPresets } from "../../wall-criteria/core/storage.js";
 import { areValuesEqual, getCollectionSize, isPlainObject, nowMs, uniqueStringKeys } from "./utils.js";
 import { getHiddenLightIds } from "./hooks-registry.js";
 import { updateDocumentsInChunks } from "./batch-updater.js";
@@ -135,9 +136,16 @@ function getPresetsForDocument(doc, type) {
 	const flags = doc?.flags?.[MODULE_ID] ?? {};
 	const rawPresets = flags?.presets ?? null;
 	const rawLightCriteria = type === "AmbientLight" ? (flags?.lightCriteria ?? null) : null;
+	const rawWallCriteria = type === "Wall" ? (flags?.wallCriteria ?? null) : null;
 
 	const cached = presetCache.get(doc);
-	if (cached && cached.type === type && cached.rawPresets === rawPresets && cached.rawLightCriteria === rawLightCriteria) {
+	if (
+		cached
+		&& cached.type === type
+		&& cached.rawPresets === rawPresets
+		&& cached.rawLightCriteria === rawLightCriteria
+		&& cached.rawWallCriteria === rawWallCriteria
+	) {
 		return cached.presets;
 	}
 
@@ -166,10 +174,22 @@ function getPresetsForDocument(doc, type) {
 		}
 	}
 
+	if (!presets && type === "Wall" && flags?.wallCriteria) {
+		const converted = convertWallCriteriaStateToPresets(flags.wallCriteria);
+		const hasBase = converted.base && Object.keys(converted.base).length > 0;
+		if (hasBase || converted.rules.length > 0) {
+			presets = {
+				base: converted.base,
+				rules: converted.rules
+			};
+		}
+	}
+
 	presetCache.set(doc, {
 		type,
 		rawPresets,
 		rawLightCriteria,
+		rawWallCriteria,
 		presets
 	});
 

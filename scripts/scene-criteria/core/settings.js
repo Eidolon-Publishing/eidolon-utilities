@@ -19,7 +19,7 @@ export function registerSceneCriteriaSettings() {
     name: localize("EIDOLON.SceneCriteria.EnableSurfacesSettingName", "Enable Criteria Editor Surfaces"),
     hint: localize(
       "EIDOLON.SceneCriteria.EnableSurfacesSettingHint",
-      "Show criteria authoring surfaces (Scene > Criteria tab and tile/light editor controls). The Criteria Switcher remains available."
+      "Show criteria authoring surfaces (Scene > Criteria tab and tile/light/wall editor controls). The Criteria Switcher remains available."
     ),
     scope: "world",
     config: true,

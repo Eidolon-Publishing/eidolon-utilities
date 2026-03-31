@@ -1126,33 +1126,59 @@ function ensureManagerHeaderButton(app, { fieldset, homeContainer }) {
   if (!(header instanceof HTMLElement)) return;
 
   let button = header.querySelector('[data-eidolon-action="open-light-criteria-manager"]');
-  if (!(button instanceof HTMLButtonElement)) {
-    button = document.createElement("button");
-    button.type = "button";
-    button.classList.add("header-control", "icon");
-    button.dataset.eidolonAction = "open-light-criteria-manager";
-    button.dataset.tooltip = localize("EIDOLON.LightCriteria.OpenManager", "Open Scene Criteria Lighting");
-    button.setAttribute("aria-label", localize("EIDOLON.LightCriteria.OpenManager", "Open Scene Criteria Lighting"));
-    button.innerHTML = '<i class="fa-solid fa-sliders" inert=""></i>';
-
-    const controls = header.querySelector(".window-controls") ?? header;
-    const moreButton = controls.querySelector('[data-action="toggleControls"]');
-    if (moreButton?.parentElement === controls) {
-      controls.insertBefore(button, moreButton);
+  if (!(button instanceof HTMLElement)) {
+    button = createHeaderActionControl(header, {
+      action: "open-light-criteria-manager",
+      tooltip: localize("EIDOLON.LightCriteria.OpenManager", "Open Scene Criteria Lighting"),
+      iconClass: "fa-solid fa-sliders"
+    });
+    const insertBefore = findHeaderInsertAnchor(header);
+    if (insertBefore) {
+      insertBefore.before(button);
     } else {
-      const closeButton = controls.querySelector('[data-action="close"]');
-      if (closeButton?.parentElement === controls) {
-        controls.insertBefore(button, closeButton);
-      } else {
-        controls.appendChild(button);
-      }
+      header.append(button);
     }
   }
 
   button.onclick = (event) => {
     event.preventDefault();
+    event.stopPropagation();
     openManagerDialog(app, { fieldset, homeContainer });
   };
+}
+
+function createHeaderActionControl(header, { action, tooltip, iconClass }) {
+  const usesLegacyControls = Boolean(header.querySelector(".header-button.control"));
+
+  if (usesLegacyControls) {
+    const control = document.createElement("a");
+    control.classList.add("header-button", "control");
+    control.dataset.eidolonAction = action;
+    control.dataset.tooltip = tooltip;
+    control.dataset.tooltipDirection = "UP";
+    control.setAttribute("aria-label", tooltip);
+    control.setAttribute("role", "button");
+    control.href = "#";
+    control.innerHTML = `<i class="${iconClass}"></i>`;
+    return control;
+  }
+
+  const control = document.createElement("button");
+  control.type = "button";
+  control.classList.add("header-control");
+  control.dataset.eidolonAction = action;
+  control.dataset.tooltip = tooltip;
+  control.setAttribute("aria-label", tooltip);
+  control.innerHTML = `<i class="${iconClass}" inert=""></i>`;
+  return control;
+}
+
+function findHeaderInsertAnchor(header) {
+  return header.querySelector(".header-button.control.send-to-taskbar")
+    ?? header.querySelector(".header-button.control.close")
+    ?? header.querySelector('[data-action="toggleControls"]')
+    ?? header.querySelector("button.close")
+    ?? header.querySelector('[data-action="close"]');
 }
 
 function openManagerDialog(app, { fieldset, homeContainer }) {

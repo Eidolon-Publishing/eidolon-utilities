@@ -12,6 +12,11 @@ import {
   convertLightCriteriaStateToPresets,
   migrateLightCriteriaCategoriesToKeys
 } from "../../scripts/light-criteria/core/storage.js";
+import {
+  convertWallCriteriaStateToPresets,
+  migrateWallCriteriaCategoriesToKeys,
+  sanitizeWallConfigPayload
+} from "../../scripts/wall-criteria/core/storage.js";
 import { setTileCriteria } from "../../scripts/criteria-engine/core/tile-storage.js";
 import { applyState } from "../../scripts/criteria-engine/core/state.js";
 
@@ -328,6 +333,69 @@ describe("light criteria conversion", () => {
     expect(migrated.mappings).toHaveLength(1);
     expect(migrated.mappings[0].categories).toEqual({ mood: "Night", effect: "Fog" });
     expect(migrated.current.categories).toEqual({ mood: "Night", effect: "Fog" });
+  });
+});
+
+describe("wall criteria conversion", () => {
+  it("converts base+mappings into base+rules with deltas", () => {
+    const state = {
+      base: { move: 20, sight: 20, sound: 20 },
+      mappings: [
+        {
+          id: "map-1",
+          categories: { mood: "Night", effect: "Fog" },
+          config: { move: 20, sight: 0, sound: 20 }
+        }
+      ]
+    };
+
+    const presets = convertWallCriteriaStateToPresets(state);
+    expect(presets.base).toEqual({ move: 20, sight: 20, sound: 20 });
+    expect(presets.rules).toEqual([
+      {
+        criteria: { mood: "Night", effect: "Fog" },
+        delta: { sight: 0 }
+      }
+    ]);
+  });
+
+  it("migrates id-based categories to key-based categories", () => {
+    const state = {
+      base: { move: 20 },
+      mappings: [
+        {
+          id: "map-1",
+          categories: { critMood: "Night", effect: "Fog" },
+          config: { move: 0 }
+        }
+      ],
+      current: {
+        mappingId: "map-1",
+        categories: { critMood: "Night", effect: "Fog" }
+      }
+    };
+
+    const sceneCriteria = [
+      { id: "critMood", key: "mood" },
+      { id: "effect", key: "effect" }
+    ];
+
+    const migrated = migrateWallCriteriaCategoriesToKeys(state, sceneCriteria);
+    expect(migrated.mappings).toHaveLength(1);
+    expect(migrated.mappings[0].categories).toEqual({ mood: "Night", effect: "Fog" });
+    expect(migrated.current.categories).toEqual({ mood: "Night", effect: "Fog" });
+  });
+
+  it("strips unsupported wall fields while preserving editable wall state", () => {
+    expect(
+      sanitizeWallConfigPayload({
+        move: "20",
+        sight: 10,
+        sound: 5,
+        c: [0, 0, 100, 100],
+        flags: { foo: "bar" }
+      })
+    ).toEqual({ move: 20, sight: 10, sound: 5 });
   });
 });
 

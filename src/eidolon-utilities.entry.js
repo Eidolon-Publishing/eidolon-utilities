@@ -20,6 +20,7 @@ import "../scripts/time-triggers/index.js";
 import "../scripts/scene-criteria/index.js";
 import "../scripts/criteria-engine/index.js";
 import "../scripts/light-criteria/index.js";
+import "../scripts/wall-criteria/index.js";
 import "../scripts/tween/index.js";
 import "../scripts/cinematic/index.js";
 import "../scripts/placeable-picker/index.js";
