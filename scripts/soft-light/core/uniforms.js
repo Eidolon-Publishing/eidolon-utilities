@@ -7,6 +7,9 @@
  */
 
 import { MODULE_ID, FLAG_SOFT_LIGHT_FADE, DEFAULTS } from "./constants.js";
+import { createLogger } from "../../common/observability/logger.js";
+
+const logger = createLogger("soft-light.uniforms");
 
 /**
  * Find the BaseLightSource prototype that owns _updateCommonUniforms.
@@ -31,7 +34,7 @@ function getBaseLightSourceProto() {
 export function patchUniformUpdater() {
 	const proto = getBaseLightSourceProto();
 	if (!proto) {
-		console.warn(`[${MODULE_ID}] Soft Light: could not find _updateCommonUniforms on BaseLightSource`);
+		logger.warn("Could not find _updateCommonUniforms on BaseLightSource.");
 		return false;
 	}
 

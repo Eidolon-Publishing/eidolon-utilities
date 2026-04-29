@@ -1,6 +1,9 @@
 import { registerTweenType } from "../registry.js";
 import { resolveEasing } from "../easing.js";
 import { getInterpolator, listInterpolationModes } from "../color-interpolation.js";
+import { createLogger } from "../../../common/observability/logger.js";
+
+const logger = createLogger("tween.executor.tile-tint");
 
 /**
  * Validate tile-tint tween parameters.
@@ -52,7 +55,7 @@ async function execute(params, opts = {}) {
 	const { uuid, toColor, mode = "oklch" } = params;
 	const uuids = Array.isArray(uuid) ? uuid : [uuid];
 	if (uuids.length === 0) {
-		console.warn("tile-tint tween: empty uuid array, nothing to animate.");
+		logger.warn("Empty uuid array; nothing to animate.");
 		return true;
 	}
 	const {
@@ -80,7 +83,7 @@ async function execute(params, opts = {}) {
 		const sourceTintStr = doc._source?.texture?.tint ?? "#ffffff";
 		const sourceColor = Color.fromString(sourceTintStr);
 		if (!sourceColor.valid) {
-			console.warn(`tile-tint tween: source tint invalid on ${id}, using white.`);
+			logger.warn("Source tint invalid; using white.", { id, sourceTint: sourceTintStr });
 		}
 		const fromC = sourceColor.valid ? sourceColor : Color.fromString("#ffffff");
 

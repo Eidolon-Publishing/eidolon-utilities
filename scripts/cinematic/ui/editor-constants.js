@@ -48,22 +48,19 @@ export function loadAudioDurationMs(src) {
 	});
 }
 
-// ── Layout dimensions ────────────────────────────────────────────────────────
-
-export const LANE_HEIGHT = 40;
-export const RULER_HEIGHT = 24;
-export const SETUP_WIDTH = 50;
-export const LANDING_WIDTH = 50;
-export const FIXED_BLOCK_WIDTH = 60;
-export const MARKER_WIDTH = 10;
-export const GATE_WIDTH = 16;
-export const MIN_STEP_WIDTH = 40;
-export const MIN_DELAY_WIDTH = 20;
-
-// ── Segment graph layout ──────────────────────────────────────────────────────
-
-export const SEGMENT_NODE_HEIGHT = 44;
-export const SEGMENT_NODE_MIN_WIDTH = 90;
-export const SEGMENT_EDGE_WIDTH = 70;
-export const SEGMENT_GRAPH_HEIGHT = 60;
-export const SEGMENT_GRAPH_PADDING = 8;
+export {
+	LANE_HEIGHT,
+	RULER_HEIGHT,
+	SETUP_WIDTH,
+	LANDING_WIDTH,
+	FIXED_BLOCK_WIDTH,
+	MARKER_WIDTH,
+	GATE_WIDTH,
+	MIN_STEP_WIDTH,
+	MIN_DELAY_WIDTH,
+	SEGMENT_NODE_HEIGHT,
+	SEGMENT_NODE_MIN_WIDTH,
+	SEGMENT_EDGE_WIDTH,
+	SEGMENT_GRAPH_HEIGHT,
+	SEGMENT_GRAPH_PADDING,
+} from "../model/editor-layout-constants.js";

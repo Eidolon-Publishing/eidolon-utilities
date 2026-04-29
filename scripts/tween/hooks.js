@@ -1,4 +1,6 @@
 import { MODULE_ID } from "../time-triggers/core/constants.js";
+import { createHookRegistrationGuard } from "../common/foundry/hook-registration.js";
+import { createLogger } from "../common/observability/logger.js";
 import { registerSocketHandler, initializeSocket } from "../common/socket.js";
 import { SOCKET_TYPE_TWEEN } from "./core/constants.js";
 import { SOCKET_TYPE_SEQUENCE, SOCKET_TYPE_SEQUENCE_CANCEL, ErrorPolicy } from "./core/timeline/constants.js";
@@ -15,6 +17,9 @@ import { listTweenTypes, registerTweenType } from "./core/registry.js";
 import { TweenTimeline, cancelTimeline, getTimeline } from "./core/timeline/TweenTimeline.js";
 import { compileSequence } from "./core/timeline/schema.js";
 import { execute as tilePropExecute, validate as tilePropValidate } from "./core/executors/tile-prop.js";
+
+const logger = createLogger("tween");
+const hookRegistration = createHookRegistrationGuard("tween", { logger });
 
 // Register tween types synchronously at module load time
 registerLightColorTween();
@@ -44,7 +49,7 @@ registerSocketHandler(SOCKET_TYPE_SEQUENCE_CANCEL, handleSequenceCancelMessage);
 function handleSequenceSocketMessage(msg) {
 	const { data, startEpochMS } = msg ?? {};
 	if (!data) {
-		console.warn(`[${MODULE_ID}] Received empty tween-sequence socket message.`);
+		logger.warn("Received empty tween-sequence socket message.");
 		return;
 	}
 
@@ -52,7 +57,7 @@ function handleSequenceSocketMessage(msg) {
 		const tl = compileSequence(data, { validateSemantics: true });
 		tl.run({ commit: false, startEpochMS, broadcast: false });
 	} catch (err) {
-		console.error(`[${MODULE_ID}] Failed to run received tween sequence:`, err);
+		logger.error("Failed to run received tween sequence.", err);
 	}
 }
 
@@ -68,24 +73,26 @@ function handleSequenceCancelMessage(msg) {
 }
 
 export function registerTweenHooks() {
-	Hooks.once("ready", () => {
-		// Initialize the shared socket infrastructure
-		initializeSocket();
+	return hookRegistration.run(() => {
+		Hooks.once("ready", () => {
+			// Initialize the shared socket infrastructure
+			initializeSocket();
 
-		// Expose the public API on the module
-		const mod = game.modules.get(MODULE_ID);
-		if (!mod.api) mod.api = {};
+			// Expose the public API on the module
+			const mod = game.modules.get(MODULE_ID);
+			if (!mod.api) mod.api = {};
 
-		mod.api.tween = {
-			dispatch: dispatchTween,
-			types: listTweenTypes,
-			Timeline: TweenTimeline,
-			ErrorPolicy,
-			compileSequence,
-			cancelTimeline,
-			getTimeline,
-		};
+			mod.api.tween = {
+				dispatch: dispatchTween,
+				types: listTweenTypes,
+				Timeline: TweenTimeline,
+				ErrorPolicy,
+				compileSequence,
+				cancelTimeline,
+				getTimeline,
+			};
 
-		console.log(`[${MODULE_ID}] Tween API registered. Types: ${listTweenTypes().join(", ")}`);
+			logger.info("Tween API registered.", { types: listTweenTypes() });
+		});
 	});
 }

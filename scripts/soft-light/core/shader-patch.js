@@ -12,6 +12,9 @@
  */
 
 import { DEFAULTS } from "./constants.js";
+import { createLogger } from "../../common/observability/logger.js";
+
+const logger = createLogger("soft-light.shader-patch");
 
 // ----- GLSL snippets -----
 
@@ -88,7 +91,7 @@ function patchShaderClass(ShaderClass) {
 	// 1. Inject uniform declarations
 	const uniformIdx = src.indexOf(UNIFORM_ANCHOR);
 	if (uniformIdx === -1) {
-		console.warn("[eidolon-utilities] Soft Light: could not find uniform anchor in", ShaderClass.name);
+		logger.warn("Could not find uniform anchor.", { shaderClass: ShaderClass.name });
 		return false;
 	}
 	const afterUniforms =
@@ -99,7 +102,7 @@ function patchShaderClass(ShaderClass) {
 	// 2. Inject soft fade logic before FALLOFF
 	const falloffIdx = afterUniforms.indexOf(FALLOFF_ANCHOR);
 	if (falloffIdx === -1) {
-		console.warn("[eidolon-utilities] Soft Light: could not find FALLOFF anchor in", ShaderClass.name);
+		logger.warn("Could not find FALLOFF anchor.", { shaderClass: ShaderClass.name });
 		return false;
 	}
 	const patched =

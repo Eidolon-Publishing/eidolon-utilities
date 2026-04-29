@@ -1,9 +1,11 @@
 import { ACTION_PLAY_SOUND, MODULE_ID } from "./constants.js";
 import { debugLog } from "./debug.js";
 import { escapeHtml, localize } from "./utils.js";
+import { createLogger } from "../../common/observability/logger.js";
 
 const registry = new Map();
 const missingDataWarnings = new Set();
+const logger = createLogger("time-triggers.actions");
 
 export function registerAction(definition) {
   if (!definition?.id) {
@@ -42,7 +44,7 @@ export async function executeTriggerAction(scene, trigger) {
       "Encountered an unknown time trigger action and skipped it."
     );
     ui.notifications?.warn?.(message);
-    console.warn(`${MODULE_ID} | Unknown time trigger action`, trigger);
+    logger.warn("Unknown time trigger action.", { trigger });
     debugLog("Encountered unknown time trigger action", {
       triggerId: trigger?.id ?? null,
       actionId: trigger?.action ?? null
@@ -86,7 +88,7 @@ function warnMissingTriggerData(scene, trigger, reason) {
     "A scene time trigger is missing required data and was skipped."
   );
   ui.notifications?.warn?.(message);
-  console.warn(`${MODULE_ID} | Missing trigger data (${reason})`, { scene: scene?.id, trigger });
+  logger.warn("Missing trigger data.", { reason, sceneId: scene?.id ?? null, trigger });
 }
 
 async function executePlaySoundAction({ scene, trigger }) {
@@ -119,7 +121,7 @@ async function executePlaySoundAction({ scene, trigger }) {
   })();
 
   if (!playPromise) {
-    console.error(`${MODULE_ID} | Foundry audio helper is unavailable`);
+    logger.error("Foundry audio helper is unavailable.");
     ui.notifications?.error?.(
       localize(
         "EIDOLON.TimeTrigger.AudioHelperUnavailable",

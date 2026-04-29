@@ -301,10 +301,38 @@ When multiple criteria are active simultaneously (e.g., mood=Night AND weather=R
 - Each mapping has a `criteria` object (e.g., `{ mood: "Night" }` or `{ mood: "Night", weather: "Rain" }`).
 - A mapping matches if ALL of its criteria are satisfied by the current scene criteria.
 - More specific mappings (more criteria keys) take priority over less specific ones.
-- If multiple mappings match at the same specificity, the last one wins (array order).
-- Only the single best-matching mapping's delta is applied (not a merge of all matching deltas).
+- If multiple mappings match at the same specificity, the last one wins for conflicting fields because it is applied later in array order.
+- All matching mapping deltas are applied in specificity order; this is not a single-best-match system.
 
 This is unchanged from the current `convertLightCriteriaStateToPresets` → resolver flow.
+
+### Authoring Rule: Parent Baselines and Child Overrides
+
+For light authoring, think in parent/child terms:
+
+- a generic mapping like `nolights: No Lights` is a parent baseline
+- mappings like `mood: Sunny Day + nolights: No Lights` or `mood: Night + nolights: No Lights` are child overrides
+
+This matters because child mappings are stored as deltas from `base`, while the resolver merges every matching mapping by specificity.
+
+Implications:
+
+- A parent `No Lights` mapping can still contribute fields such as `alpha`, `hidden`, or `color` in a mood+No Lights state.
+- A child mood+No Lights mapping only overrides a field if that field is explicitly different in the child mapping's stored config.
+- If the child mapping omits a field, the parent contribution survives.
+
+Operational guidance for hand-authoring:
+
+- Decide what the generic parent baseline means before specializing children.
+- Use mood+No Lights child mappings only for moods that genuinely differ from the parent baseline.
+- Do not re-capture a child mapping from the currently resolved light state unless you have confirmed the resolved field values are not already being inherited from a broader parent.
+- If you are correcting one field on a child mapping, patch that field deliberately rather than assuming the current resolved light is a trustworthy full-source snapshot.
+
+Concrete authoring warning:
+
+- If a generic parent mapping such as `nolights: No Lights` already exists, and you want to specialize `mood: Sunny Day + nolights: No Lights`, do not blindly save the entire currently resolved light as the child preset.
+- First determine which fields are supposed to come from the parent baseline and which are supposed to differ for the child.
+- Otherwise inherited fields, such as `alpha`, can be mistaken for child-authored values and written back into the wrong mapping.
 
 ### `expandPresetToEffectiveState(lightDoc, scene)` — Spec
 

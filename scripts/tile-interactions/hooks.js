@@ -1,3 +1,5 @@
+import { createHookRegistrationGuard } from "../common/foundry/hook-registration.js";
+import { createLogger } from "../common/observability/logger.js";
 import {
 	rebuild,
 	refreshInteractions,
@@ -10,6 +12,8 @@ import { renderAnimationSection } from "./ui/tile-interaction-section.js";
 import { stopAllLoops, stopLoopsForTile } from "../idle-animations/loop-runner.js";
 
 const MODULE_ID = "eidolon-utilities";
+const logger = createLogger("tile-interactions");
+const hookRegistration = createHookRegistrationGuard("tile-interactions", { logger });
 
 // All three flag keys we watch for changes
 const FLAG_KEYS = ["tile-animations", "tile-interactions", "idle-animation"];
@@ -83,27 +87,29 @@ function onRenderDrawingConfig(app, html) {
 // ── Registration ───────────────────────────────────────────────────────
 
 export function registerTileInteractionHooks() {
-	Hooks.on("canvasTearDown", onCanvasTearDown);
-	Hooks.on("canvasReady", onCanvasReady);
-	Hooks.on("createTile", onCreateTile);
-	Hooks.on("updateTile", onUpdateTile);
-	Hooks.on("deleteTile", onDeleteTile);
-	Hooks.on("renderTileConfig", onRenderTileConfig);
-	Hooks.on("createDrawing", onCreateDrawing);
-	Hooks.on("updateDrawing", onUpdateDrawing);
-	Hooks.on("deleteDrawing", onDeleteDrawing);
-	Hooks.on("renderDrawingConfig", onRenderDrawingConfig);
+	return hookRegistration.run(() => {
+		Hooks.on("canvasTearDown", onCanvasTearDown);
+		Hooks.on("canvasReady", onCanvasReady);
+		Hooks.on("createTile", onCreateTile);
+		Hooks.on("updateTile", onUpdateTile);
+		Hooks.on("deleteTile", onDeleteTile);
+		Hooks.on("renderTileConfig", onRenderTileConfig);
+		Hooks.on("createDrawing", onCreateDrawing);
+		Hooks.on("updateDrawing", onUpdateDrawing);
+		Hooks.on("deleteDrawing", onDeleteDrawing);
+		Hooks.on("renderDrawingConfig", onRenderDrawingConfig);
 
-	Hooks.once("ready", () => {
-		const mod = game.modules.get(MODULE_ID);
-		if (!mod) return;
-		if (!mod.api) mod.api = {};
+		Hooks.once("ready", () => {
+			const mod = game.modules.get(MODULE_ID);
+			if (!mod) return;
+			if (!mod.api) mod.api = {};
 
-		mod.api.tileInteractions = {
-			rebuild,
-			refresh: refreshInteractions,
-		};
+			mod.api.tileInteractions = {
+				rebuild,
+				refresh: refreshInteractions,
+			};
 
-		console.log(`[${MODULE_ID}] Tile Interactions API registered.`);
+			logger.info("Tile Interactions API registered.");
+		});
 	});
 }

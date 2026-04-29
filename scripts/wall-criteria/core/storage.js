@@ -1,34 +1,22 @@
 import { MODULE_ID, FLAG_WALL_CRITERIA } from "./constants.js";
 import { duplicateData } from "../../time-triggers/core/utils.js";
+import {
+	EMPTY_MAPPING_STATE,
+	computeCriteriaMappingKey,
+	convertCriteriaStateToPresets,
+	generateCriteriaMappingId,
+	isPlainObject,
+	migrateCriteriaCategoriesToKeys,
+	removeCriteriaMapping,
+	retargetCriteriaMapping,
+	sanitizeCriteriaCategories,
+	sanitizeCriteriaMappingState,
+	setCriteriaMappingBase,
+	setCurrentCriteriaSelection,
+	upsertCriteriaMapping
+} from "../../criteria-engine/model/criteria-mapping-state.js";
 
-const EMPTY_STATE = Object.freeze({
-	base: null,
-	mappings: [],
-	current: null
-});
-
-function isPlainObject(value) {
-	return value && typeof value === "object" && !Array.isArray(value);
-}
-
-function computeDelta(base, snapshot) {
-	if (!isPlainObject(snapshot)) return {};
-
-	const delta = {};
-	for (const [key, value] of Object.entries(snapshot)) {
-		const baseValue = base?.[key];
-		if (isPlainObject(value) && isPlainObject(baseValue)) {
-			const nested = computeDelta(baseValue, value);
-			if (Object.keys(nested).length > 0) {
-				delta[key] = nested;
-			}
-		} else if (value !== baseValue) {
-			delta[key] = duplicateData(value);
-		}
-	}
-
-	return delta;
-}
+const EMPTY_STATE = EMPTY_MAPPING_STATE;
 
 export function getWallCriteriaState(wall) {
 	const raw = wall?.getFlag?.(MODULE_ID, FLAG_WALL_CRITERIA) ?? EMPTY_STATE;
@@ -69,63 +57,24 @@ export async function updateWallCriteriaState(wall, updater) {
 }
 
 export async function storeBaseWallState(wall, config) {
-	const sanitizedConfig = sanitizeWallConfigPayload(config);
-	if (!sanitizedConfig) {
-		throw new Error("Invalid wall configuration payload.");
-	}
-
-	return updateWallCriteriaState(wall, (state) => ({
-		...state,
-		base: sanitizedConfig
-	}));
+	return updateWallCriteriaState(wall, (state) =>
+		setCriteriaMappingBase(state, config, {
+			sanitizeConfigPayload: sanitizeWallConfigPayload,
+			invalidConfigMessage: "Invalid wall configuration payload."
+		})
+	);
 }
 
 export async function upsertWallCriteriaMapping(wall, categories, config, { label } = {}) {
-	const sanitizedCategories = sanitizeCriteriaCategories(categories);
-	if (!sanitizedCategories) {
-		throw new Error("Cannot create a mapping without at least one category selection.");
-	}
-
-	const sanitizedConfig = sanitizeWallConfigPayload(config);
-	if (!sanitizedConfig) {
-		throw new Error("Invalid wall configuration payload.");
-	}
-
-	return updateWallCriteriaState(wall, (state) => {
-		const key = computeCriteriaMappingKey(sanitizedCategories);
-		const mappings = Array.isArray(state?.mappings) ? [...state.mappings] : [];
-		const existingIndex = mappings.findIndex((mapping) => mapping?.key === key);
-
-		const existing = existingIndex >= 0 ? mappings[existingIndex] : null;
-		const id =
-			typeof existing?.id === "string" && existing.id.trim()
-				? existing.id.trim()
-				: generateWallMappingId();
-
-		const nextEntry = sanitizeCriteriaMappingEntry({
-			id,
-			key,
-			categories: sanitizedCategories,
-			config: sanitizedConfig,
-			label: typeof label === "string" ? label : existing?.label ?? null,
-			updatedAt: Date.now()
-		});
-
-		if (!nextEntry) {
-			throw new Error("Failed to sanitize criteria mapping entry.");
-		}
-
-		if (existingIndex >= 0) {
-			mappings[existingIndex] = nextEntry;
-		} else {
-			mappings.push(nextEntry);
-		}
-
-		return {
-			...state,
-			mappings
-		};
-	});
+	return updateWallCriteriaState(wall, (state) =>
+		upsertCriteriaMapping(state, categories, config, {
+			label,
+			sanitizeConfigPayload: sanitizeWallConfigPayload,
+			sanitizeMappingEntry: sanitizeCriteriaMappingEntry,
+			generateMappingId: generateWallMappingId,
+			invalidConfigMessage: "Invalid wall configuration payload."
+		})
+	);
 }
 
 export async function retargetWallCriteriaMapping(
@@ -135,257 +84,42 @@ export async function retargetWallCriteriaMapping(
 	config,
 	{ replaceExisting = false } = {}
 ) {
-	const sanitizedMappingId = typeof mappingId === "string" ? mappingId.trim() : "";
-	if (!sanitizedMappingId) {
-		throw new Error("A mapping id is required to retarget criteria.");
-	}
-
-	const sanitizedCategories = sanitizeCriteriaCategories(categories);
-	if (!sanitizedCategories) {
-		throw new Error("Cannot retarget mapping without at least one category selection.");
-	}
-
-	const sanitizedConfig = sanitizeWallConfigPayload(config);
-	if (!sanitizedConfig) {
-		throw new Error("Invalid wall configuration payload.");
-	}
-
-	return updateWallCriteriaState(wall, (state) => {
-		const mappings = Array.isArray(state?.mappings) ? [...state.mappings] : [];
-		const index = mappings.findIndex((mapping) => mapping?.id === sanitizedMappingId);
-		if (index < 0) {
-			throw new Error("The selected mapping no longer exists.");
-		}
-
-		const nextKey = computeCriteriaMappingKey(sanitizedCategories);
-		const conflictIndex = mappings.findIndex(
-			(mapping, idx) => idx !== index && mapping?.key === nextKey
-		);
-
-		if (conflictIndex >= 0 && !replaceExisting) {
-			throw new Error("A mapping already exists for the selected criteria.");
-		}
-
-		const current = mappings[index];
-		const next = sanitizeCriteriaMappingEntry({
-			...current,
-			id: sanitizedMappingId,
-			key: nextKey,
-			categories: sanitizedCategories,
-			config: sanitizedConfig,
-			updatedAt: Date.now()
-		});
-		if (!next) {
-			throw new Error("Failed to sanitize updated mapping.");
-		}
-
-		mappings[index] = next;
-
-		let removedConflictId = null;
-		if (conflictIndex >= 0) {
-			const [removed] = mappings.splice(conflictIndex, 1);
-			removedConflictId = removed?.id ?? null;
-		}
-
-		let currentSelection = state?.current ?? null;
-		if (currentSelection && typeof currentSelection === "object") {
-			if (currentSelection.mappingId === sanitizedMappingId) {
-				currentSelection = {
-					...currentSelection,
-					mappingId: sanitizedMappingId,
-					categories: sanitizedCategories,
-					updatedAt: Date.now()
-				};
-			} else if (removedConflictId && currentSelection.mappingId === removedConflictId) {
-				currentSelection = {
-					...currentSelection,
-					mappingId: sanitizedMappingId,
-					categories: sanitizedCategories,
-					updatedAt: Date.now()
-				};
-			}
-		}
-
-		return {
-			...state,
-			mappings,
-			current: currentSelection
-		};
-	});
+	return updateWallCriteriaState(wall, (state) =>
+		retargetCriteriaMapping(state, mappingId, categories, config, {
+			replaceExisting,
+			sanitizeConfigPayload: sanitizeWallConfigPayload,
+			sanitizeMappingEntry: sanitizeCriteriaMappingEntry,
+			invalidConfigMessage: "Invalid wall configuration payload."
+		})
+	);
 }
 
 export async function removeWallCriteriaMapping(wall, mappingId) {
-	const sanitizedMappingId = typeof mappingId === "string" ? mappingId.trim() : "";
-	if (!sanitizedMappingId) {
-		throw new Error("A mapping id is required to remove a mapping.");
-	}
-
-	return updateWallCriteriaState(wall, (state) => {
-		const mappings = Array.isArray(state?.mappings) ? [...state.mappings] : [];
-		const index = mappings.findIndex((mapping) => mapping?.id === sanitizedMappingId);
-		if (index < 0) return state;
-
-		mappings.splice(index, 1);
-
-		let current = state?.current ?? null;
-		if (current?.mappingId === sanitizedMappingId) {
-			current = null;
-		}
-
-		return {
-			...state,
-			mappings,
-			current
-		};
-	});
+	return updateWallCriteriaState(wall, (state) => removeCriteriaMapping(state, mappingId));
 }
 
 export async function storeCurrentWallCriteriaSelection(wall, selection) {
-	const sanitizedSelection = sanitizeCurrentSelection(selection);
-	return updateWallCriteriaState(wall, (state) => ({
-		...state,
-		current: sanitizedSelection
-	}));
+	return updateWallCriteriaState(wall, (state) => setCurrentCriteriaSelection(state, selection));
 }
 
 export function convertWallCriteriaStateToPresets(state) {
-	const sanitized = sanitizeWallCriteriaState(state);
-	const base = sanitized.base ?? {};
-	const rules = [];
-
-	for (const mapping of sanitized.mappings) {
-		const criteria = sanitizeCriteriaCategories(mapping?.categories);
-		if (!criteria) continue;
-
-		const delta = computeDelta(base, mapping?.config ?? {});
-		if (Object.keys(delta).length === 0) continue;
-
-		rules.push({
-			criteria,
-			delta
-		});
-	}
-
-	return {
-		base,
-		rules
-	};
+	return convertCriteriaStateToPresets(state, {
+		sanitizeState: sanitizeWallCriteriaState
+	});
 }
 
 export function migrateWallCriteriaCategoriesToKeys(state, sceneCriteria = []) {
-	const idToKey = new Map();
-	const knownKeys = new Set();
-
-	for (const criterion of sceneCriteria) {
-		if (typeof criterion?.key === "string" && criterion.key.trim()) {
-			knownKeys.add(criterion.key.trim());
-		}
-		if (typeof criterion?.id === "string" && criterion.id.trim() && typeof criterion?.key === "string") {
-			idToKey.set(criterion.id.trim(), criterion.key.trim());
-		}
-	}
-
-	const sanitized = sanitizeWallCriteriaState(state);
-
-	const remapCategories = (categories) => {
-		const mapped = {};
-		for (const [rawCategory, rawValue] of Object.entries(categories ?? {})) {
-			const category = String(rawCategory ?? "").trim();
-			const value = typeof rawValue === "string" ? rawValue.trim() : "";
-			if (!category || !value) continue;
-
-			if (knownKeys.has(category)) {
-				mapped[category] = value;
-				continue;
-			}
-
-			const remapped = idToKey.get(category);
-			if (remapped) {
-				mapped[remapped] = value;
-			}
-		}
-
-		return Object.keys(mapped).length ? mapped : null;
-	};
-
-	const mappings = sanitized.mappings
-		.map((mapping) => {
-			const categories = remapCategories(mapping.categories);
-			if (!categories) return null;
-			return sanitizeCriteriaMappingEntry({
-				...mapping,
-				categories,
-				key: computeCriteriaMappingKey(categories)
-			});
-		})
-		.filter(Boolean);
-
-	let current = sanitized.current;
-	if (current?.categories) {
-		const categories = remapCategories(current.categories);
-		current = categories
-			? {
-				...current,
-				categories
-			}
-			: null;
-	}
-
-	return sanitizeWallCriteriaState({
-		...sanitized,
-		mappings,
-		current
+	return migrateCriteriaCategoriesToKeys(state, sceneCriteria, {
+		sanitizeState: sanitizeWallCriteriaState,
+		sanitizeMappingEntry: sanitizeCriteriaMappingEntry
 	});
 }
 
 export function sanitizeWallCriteriaState(state) {
-	const duplicated = duplicateData(state);
-	if (!duplicated || typeof duplicated !== "object") {
-		return duplicateData(EMPTY_STATE);
-	}
-
-	const baseState = sanitizeWallConfigPayload(duplicated.base);
-
-	const mappingEntries = Array.isArray(duplicated.mappings) ? duplicated.mappings : [];
-	const deduped = new Map();
-	for (const entry of mappingEntries) {
-		const sanitized = sanitizeCriteriaMappingEntry(entry);
-		if (!sanitized) continue;
-		deduped.set(sanitized.key, sanitized);
-	}
-
-	const mappings = Array.from(deduped.values());
-	const mappingById = new Map(mappings.map((mapping) => [mapping.id, mapping]));
-
-	let current = sanitizeCurrentSelection(duplicated.current);
-	if (current) {
-		const hasCategories = current.categories && Object.keys(current.categories).length > 0;
-		if (current.mappingId && !mappingById.has(current.mappingId)) {
-			const matchedId = hasCategories
-				? mappings.find((mapping) => mapping.key === computeCriteriaMappingKey(current.categories))?.id ?? null
-				: null;
-			if (matchedId) {
-				current = {
-					...current,
-					mappingId: matchedId
-				};
-			} else if (!hasCategories) {
-				// keep mappingId (could be base sentinel)
-			} else {
-				current = {
-					mappingId: null,
-					categories: current.categories,
-					updatedAt: current.updatedAt
-				};
-			}
-		}
-	}
-
-	return {
-		base: baseState ?? null,
-		mappings,
-		current
-	};
+	return sanitizeCriteriaMappingState(state, {
+		sanitizeConfigPayload: sanitizeWallConfigPayload,
+		sanitizeMappingEntry: sanitizeCriteriaMappingEntry
+	});
 }
 
 export function sanitizeWallConfigPayload(payload) {
@@ -446,72 +180,8 @@ function sanitizeCriteriaMappingEntry(entry) {
 	return result;
 }
 
-function sanitizeCurrentSelection(selection) {
-	if (!selection || typeof selection !== "object") return null;
-
-	const mappingId =
-		typeof selection.mappingId === "string" && selection.mappingId.trim()
-			? selection.mappingId.trim()
-			: null;
-	const categories = sanitizeCriteriaCategories(selection.categories);
-
-	if (!mappingId && !categories) return null;
-
-	return {
-		mappingId,
-		categories,
-		updatedAt: Number.isFinite(selection.updatedAt) ? Number(selection.updatedAt) : Date.now()
-	};
-}
-
-export function sanitizeCriteriaCategories(categories) {
-	const sanitized = {};
-	if (Array.isArray(categories)) {
-		for (const entry of categories) {
-			const categoryId = normalizeCategoryId(entry?.id ?? entry?.categoryId ?? entry?.category);
-			const value = normalizeCategoryValue(entry?.value ?? entry?.selection ?? entry?.label);
-			if (!categoryId || !value) continue;
-			sanitized[categoryId] = value;
-		}
-	} else if (categories && typeof categories === "object") {
-		for (const [categoryIdRaw, valueRaw] of Object.entries(categories)) {
-			const categoryId = normalizeCategoryId(categoryIdRaw);
-			const value = normalizeCategoryValue(valueRaw);
-			if (!categoryId || !value) continue;
-			sanitized[categoryId] = value;
-		}
-	}
-
-	return Object.keys(sanitized).length > 0 ? sanitized : null;
-}
-
-export function computeCriteriaMappingKey(categories) {
-	if (!categories || typeof categories !== "object") return "";
-	const pieces = Object.entries(categories)
-		.filter(([, value]) => typeof value === "string" && value)
-		.map(([categoryId, value]) => `${categoryId}:${value}`);
-	pieces.sort((a, b) => (a < b ? -1 : a > b ? 1 : 0));
-	return pieces.join("|");
-}
+export { computeCriteriaMappingKey, sanitizeCriteriaCategories };
 
 export function generateWallMappingId() {
-	if (foundry?.utils?.randomID) {
-		return foundry.utils.randomID();
-	}
-	if (typeof crypto?.randomUUID === "function") {
-		return crypto.randomUUID();
-	}
-	return Math.random().toString(36).slice(2, 10);
-}
-
-function normalizeCategoryId(value) {
-	if (typeof value !== "string") return null;
-	const trimmed = value.trim();
-	return trimmed ? trimmed : null;
-}
-
-function normalizeCategoryValue(value) {
-	if (typeof value !== "string") return null;
-	const trimmed = value.trim();
-	return trimmed ? trimmed : null;
+	return generateCriteriaMappingId();
 }

@@ -9,39 +9,26 @@
 // Same region: reorder within the shapes array.
 
 import { asHTMLElement } from "../../common/ui/foundry-compat.js";
-
-const MIME_TYPE = "application/x-foundry-region-shape";
+import {
+	createShapeDropPlan,
+	parseShapeDragPayload,
+	serializeShapeDragPayload,
+	SHAPE_DRAG_MIME_TYPE
+} from "../core/shape-drag-drop-plan.js";
+import {
+	cleanupShapeDragClasses,
+	clearAllShapeDragIndicators,
+	computeShapeDropMode,
+	ensureShapeDragHandle,
+	markShapeInsertPosition,
+	setShapeDragContainersActive
+} from "./shape-drag-dom.js";
 
 /** @type {Map<string, { app: object, container: HTMLElement }>} */
 const openRegionConfigs = new Map();
 
-// ── Helpers ─────────────────────────────────────────────────────────────────
-
-/** Remove all drag indicator classes from every tracked container. */
-function clearAllIndicators() {
-	for (const el of document.querySelectorAll(
-		".rs-shape--insert-before, .rs-shape--insert-after",
-	)) {
-		el.classList.remove("rs-shape--insert-before", "rs-shape--insert-after");
-	}
-}
-
-/** Toggle drag-active highlight on all tracked drop zones. */
-function setAllDragActive(active) {
-	for (const entry of openRegionConfigs.values()) {
-		entry.container?.classList.toggle("rs-drag-active", active);
-	}
-}
-
-/** Clean up every drag-related class globally. */
-function globalCleanup() {
-	clearAllIndicators();
-	setAllDragActive(false);
-	for (const el of document.querySelectorAll(
-		".is-dragging, .rs-drop-over",
-	)) {
-		el.classList.remove("is-dragging", "rs-drop-over");
-	}
+function trackedContainers() {
+	return Array.from(openRegionConfigs.values(), (entry) => entry.container);
 }
 
 // ── Drop handler ────────────────────────────────────────────────────────────
@@ -53,59 +40,25 @@ function globalCleanup() {
  * @param {number} insertIndex - Index to insert before (-1 = append)
  */
 async function handleShapeDrop(e, targetRegion, insertIndex) {
-	const raw = e.dataTransfer.getData(MIME_TYPE);
-	if (!raw) return;
+	const payload = parseShapeDragPayload(e.dataTransfer.getData(SHAPE_DRAG_MIME_TYPE));
+	const plan = createShapeDropPlan({
+		payload,
+		targetRegionUuid: targetRegion.uuid,
+		targetShapes: targetRegion.shapes,
+		insertIndex,
+		isMove: e.ctrlKey || e.metaKey,
+		clone: foundry.utils.deepClone
+	});
+	if (!plan) return;
 
-	let payload;
-	try {
-		payload = JSON.parse(raw);
-	} catch {
-		return;
-	}
+	await targetRegion.update({ shapes: plan.targetShapes });
 
-	const { shape, sourceRegionUuid, sourceIndex } = payload;
-	if (!shape || sourceRegionUuid == null) return;
-
-	const isMove = e.ctrlKey || e.metaKey;
-	const isSameRegion = sourceRegionUuid === targetRegion.uuid;
-
-	// Same region, same position → no-op
-	if (isSameRegion && !isMove) {
-		const effectiveInsert =
-			insertIndex === -1 ? targetRegion.shapes.length : insertIndex;
-		if (effectiveInsert === sourceIndex || effectiveInsert === sourceIndex + 1)
-			return;
-	}
-
-	const clonedShape = foundry.utils.deepClone(shape);
-
-	if (isSameRegion) {
-		// Reorder within the same region
-		const shapes = foundry.utils.deepClone(targetRegion.shapes);
-		shapes.splice(sourceIndex, 1);
-		const effectiveInsert =
-			insertIndex === -1 ? shapes.length : insertIndex;
-		const adjustedIndex =
-			sourceIndex < effectiveInsert ? effectiveInsert - 1 : effectiveInsert;
-		shapes.splice(adjustedIndex, 0, clonedShape);
-		await targetRegion.update({ shapes });
-	} else {
-		// Cross-region: insert into target
-		const targetShapes = foundry.utils.deepClone(targetRegion.shapes);
-		const effectiveInsert =
-			insertIndex === -1 ? targetShapes.length : insertIndex;
-		targetShapes.splice(effectiveInsert, 0, clonedShape);
-		await targetRegion.update({ shapes: targetShapes });
-
-		// If move, remove from source
-		if (isMove) {
-			const sourceRegion = await fromUuid(sourceRegionUuid);
-			if (sourceRegion) {
-				const sourceShapes = foundry.utils.deepClone(sourceRegion.shapes);
-				sourceShapes.splice(sourceIndex, 1);
-				await sourceRegion.update({ shapes: sourceShapes });
-			}
-		}
+	if (plan.sourceRemoval) {
+		const sourceRegion = await fromUuid(plan.sourceRemoval.sourceRegionUuid);
+		if (!sourceRegion) return;
+		const sourceShapes = foundry.utils.deepClone(sourceRegion.shapes);
+		sourceShapes.splice(plan.sourceRemoval.sourceIndex, 1);
+		await sourceRegion.update({ shapes: sourceShapes });
 	}
 }
 
@@ -136,13 +89,7 @@ export function injectShapeDragHandles(app, html) {
 	for (const fieldset of fieldsets) {
 		const shapeIndex = Number(fieldset.dataset.shapeIndex);
 
-		// Prepend grip icon before the shape name span
-		if (!fieldset.querySelector(".rs-drag-handle")) {
-			const grip = document.createElement("i");
-			grip.className = "fa-solid fa-grip-vertical rs-drag-handle";
-			grip.title = "Drag to reorder or copy to another region";
-			fieldset.prepend(grip);
-		}
+		ensureShapeDragHandle(fieldset);
 
 		// Make the fieldset draggable
 		fieldset.setAttribute("draggable", "true");
@@ -161,37 +108,27 @@ export function injectShapeDragHandles(app, html) {
 			}
 
 			const shapeData = foundry.utils.deepClone(region.shapes[shapeIndex]);
-			const payload = JSON.stringify({
+			const payload = serializeShapeDragPayload({
 				shape: shapeData,
 				sourceRegionUuid: region.uuid,
 				sourceIndex: shapeIndex,
 			});
 
-			e.dataTransfer.setData(MIME_TYPE, payload);
+			e.dataTransfer.setData(SHAPE_DRAG_MIME_TYPE, payload);
 			e.dataTransfer.effectAllowed = "copyMove";
 
 			fieldset.classList.add("is-dragging");
-			setAllDragActive(true);
+			setShapeDragContainersActive(trackedContainers(), true);
 		});
 
 		fieldset.addEventListener("dragover", (e) => {
-			if (!e.dataTransfer.types.includes(MIME_TYPE)) return;
+			if (!e.dataTransfer.types.includes(SHAPE_DRAG_MIME_TYPE)) return;
 			e.preventDefault();
 
 			e.dataTransfer.dropEffect =
 				e.ctrlKey || e.metaKey ? "move" : "copy";
 
-			// Calculate insert position
-			const rect = fieldset.getBoundingClientRect();
-			const midY = rect.top + rect.height / 2;
-			const mode = e.clientY < midY ? "before" : "after";
-
-			clearAllIndicators();
-			fieldset.classList.add(
-				mode === "before"
-					? "rs-shape--insert-before"
-					: "rs-shape--insert-after",
-			);
+			markShapeInsertPosition(fieldset, computeShapeDropMode(fieldset, e.clientY));
 		});
 
 		fieldset.addEventListener("dragleave", () => {
@@ -204,15 +141,11 @@ export function injectShapeDragHandles(app, html) {
 		fieldset.addEventListener("drop", (e) => {
 			e.preventDefault();
 			e.stopPropagation();
-			clearAllIndicators();
+			clearAllShapeDragIndicators();
 
-			if (!e.dataTransfer.types.includes(MIME_TYPE)) return;
+			if (!e.dataTransfer.types.includes(SHAPE_DRAG_MIME_TYPE)) return;
 
-			const mode = (() => {
-				const rect = fieldset.getBoundingClientRect();
-				const midY = rect.top + rect.height / 2;
-				return e.clientY < midY ? "before" : "after";
-			})();
+			const mode = computeShapeDropMode(fieldset, e.clientY);
 
 			const insertIndex =
 				mode === "before" ? shapeIndex : shapeIndex + 1;
@@ -220,7 +153,7 @@ export function injectShapeDragHandles(app, html) {
 		});
 
 		fieldset.addEventListener("dragend", () => {
-			globalCleanup();
+			cleanupShapeDragClasses(trackedContainers());
 		});
 	}
 
@@ -228,13 +161,13 @@ export function injectShapeDragHandles(app, html) {
 	container.classList.add("rs-drop-container");
 
 	container.addEventListener("dragover", (e) => {
-		if (!e.dataTransfer.types.includes(MIME_TYPE)) return;
+		if (!e.dataTransfer.types.includes(SHAPE_DRAG_MIME_TYPE)) return;
 		e.preventDefault();
 		e.dataTransfer.dropEffect = e.ctrlKey || e.metaKey ? "move" : "copy";
 	});
 
 	container.addEventListener("dragenter", (e) => {
-		if (!e.dataTransfer.types.includes(MIME_TYPE)) return;
+		if (!e.dataTransfer.types.includes(SHAPE_DRAG_MIME_TYPE)) return;
 		e.preventDefault();
 		container.classList.add("rs-drop-over");
 	});
@@ -247,7 +180,7 @@ export function injectShapeDragHandles(app, html) {
 	container.addEventListener("drop", (e) => {
 		e.preventDefault();
 		container.classList.remove("rs-drop-over");
-		if (!e.dataTransfer.types.includes(MIME_TYPE)) return;
+		if (!e.dataTransfer.types.includes(SHAPE_DRAG_MIME_TYPE)) return;
 
 		// Append to end
 		handleShapeDrop(e, region, -1);

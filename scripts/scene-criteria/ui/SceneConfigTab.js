@@ -15,13 +15,15 @@ import {
 } from "../core/storage.js";
 import { MODULE_ID } from "../core/constants.js";
 import CategoryEditorApplication from "./CategoryEditorApplication.js";
+import { createLogger } from "../../common/observability/logger.js";
 
 const CRITERIA_SCENE_TEMPLATE = `modules/${MODULE_ID}/templates/scene-criteria-tab.html`;
 
+const sceneCriteriaLogger = createLogger("scene-criteria.config-tab");
 const logger = {
-  log: (...args) => console.debug?.(`${MODULE_ID} | Criteria`, ...args),
-  group: (...args) => console.groupCollapsed?.(`${MODULE_ID} | Criteria`, ...args),
-  groupEnd: () => console.groupEnd?.()
+  log: sceneCriteriaLogger.debug.bind(sceneCriteriaLogger),
+  group: sceneCriteriaLogger.debug.bind(sceneCriteriaLogger),
+  groupEnd: () => {}
 };
 
 const criterionEditorFactory = createApplicationFactory(CategoryEditorApplication);
@@ -111,7 +113,7 @@ async function renderCriteriaTabContent(app, tabElement, sceneOverride) {
     tabElement.innerHTML = renderedTemplate;
     bindCriteriaTabEvents(app, tabElement, scene);
   } catch (error) {
-    console.error(`${MODULE_ID} | Failed to render criteria tab`, error);
+    sceneCriteriaLogger.error("Failed to render criteria tab.", error, { sceneId: scene?.id ?? null });
     tabElement.innerHTML = `<p class="notes">${localize("EIDOLON.SceneCriteria.CategoryListEmpty", "No criteria configured for this scene.")}</p>`;
   } finally {
     logger.groupEnd();
@@ -253,7 +255,7 @@ function formatValueCount(count) {
     try {
       return game.i18n.format("EIDOLON.SceneCriteria.ValueCountLabel", { count });
     } catch (error) {
-      console.error(`${MODULE_ID} | Failed to format value count label`, error);
+      sceneCriteriaLogger.error("Failed to format value count label.", error, { count });
     }
   }
 

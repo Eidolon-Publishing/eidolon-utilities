@@ -1,6 +1,9 @@
 import { registerTweenType } from "../registry.js";
 import { resolveEasing } from "../easing.js";
 import { debugLog } from "../../../time-triggers/core/debug.js";
+import { createLogger } from "../../../common/observability/logger.js";
+
+const logger = createLogger("tween.executor.light-state");
 
 /**
  * Snapshot of a light's DB state captured before animation starts.
@@ -52,7 +55,7 @@ async function execute(params, opts = {}) {
 	const { uuid, enabled } = params;
 	const uuids = Array.isArray(uuid) ? uuid : [uuid];
 	if (uuids.length === 0) {
-		console.warn("light-state tween: empty uuid array, nothing to animate.");
+		logger.warn("Empty uuid array; nothing to animate.");
 		return true;
 	}
 	const {

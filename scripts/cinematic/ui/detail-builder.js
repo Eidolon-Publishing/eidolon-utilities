@@ -2,88 +2,17 @@
 
 import { TWEEN_TYPES, TWEEN_TYPE_DEFAULTS } from "./editor-constants.js";
 import { listEasingNames } from "../../tween/core/easing.js";
+import {
+	getEntryAtPath,
+	parseEntryPath
+} from "./detail-path-model.js";
 
-// ── Path utilities ───────────────────────────────────────────────────────────
-
-export function parseEntryPath(path) {
-	if (!path) return null;
-	if (path === "setup") return { type: "setup" };
-	if (path === "landing") return { type: "landing" };
-
-	const parts = path.split(".");
-	if (parts[0] === "timeline") {
-		const index = Number(parts[1]);
-		if (parts.length === 2) return { type: "timeline", index };
-		// timeline.N.parallel.branches.B.E
-		if (parts[2] === "parallel" && parts[3] === "branches" && parts.length >= 6) {
-			return {
-				type: "branch",
-				index,
-				branchIndex: Number(parts[4]),
-				branchEntryIndex: Number(parts[5]),
-			};
-		}
-	}
-	return null;
-}
-
-export function getEntryAtPath(path, state) {
-	const parsed = parseEntryPath(path);
-	if (!parsed) return null;
-	if (parsed.type === "setup") return state.setup;
-	if (parsed.type === "landing") return state.landing;
-	if (parsed.type === "timeline") return state.timeline[parsed.index];
-	if (parsed.type === "branch") {
-		return state.timeline[parsed.index]?.parallel?.branches?.[parsed.branchIndex]?.[parsed.branchEntryIndex];
-	}
-	return null;
-}
-
-export function getTimelineIndexFromPath(path) {
-	const parsed = parseEntryPath(path);
-	if (!parsed || parsed.type !== "timeline") return null;
-	return parsed.index;
-}
-
-// ── Unique target counter ────────────────────────────────────────────────────
-
-export function countUniqueTargets(state) {
-	const selectors = new Set();
-	const data = state.data;
-	const active = data.cinematics?.[state.activeCinematicName];
-	if (!active) return 0;
-
-	function collectFromTimeline(timeline) {
-		for (const entry of timeline ?? []) {
-			if (entry.tweens) {
-				for (const tw of entry.tweens) {
-					if (tw.target) selectors.add(tw.target);
-				}
-			}
-			if (entry.before) for (const sel of Object.keys(entry.before)) selectors.add(sel);
-			if (entry.after) for (const sel of Object.keys(entry.after)) selectors.add(sel);
-			if (entry.parallel?.branches) {
-				for (const branch of entry.parallel.branches) collectFromTimeline(branch);
-			}
-		}
-	}
-
-	if (active.segments) {
-		// v4: walk all segments
-		for (const seg of Object.values(active.segments)) {
-			if (seg.setup) for (const sel of Object.keys(seg.setup)) selectors.add(sel);
-			if (seg.landing) for (const sel of Object.keys(seg.landing)) selectors.add(sel);
-			if (seg.gate?.target) selectors.add(seg.gate.target);
-			collectFromTimeline(seg.timeline);
-		}
-	} else {
-		// v3 flat
-		if (active.setup) for (const sel of Object.keys(active.setup)) selectors.add(sel);
-		if (active.landing) for (const sel of Object.keys(active.landing)) selectors.add(sel);
-		collectFromTimeline(active.timeline);
-	}
-	return selectors.size;
-}
+export {
+	getEntryAtPath,
+	getTimelineIndexFromPath,
+	parseEntryPath
+} from "./detail-path-model.js";
+export { countUniqueTargets } from "./cinematic-target-count-model.js";
 
 // ── Detail builder ───────────────────────────────────────────────────────────
 

@@ -10,6 +10,9 @@
 
 import { getBehavior } from "./behavior-registry.js";
 import { getDoorLinks, getDefaultState } from "./flag-utils.js";
+import { createLogger } from "../../common/observability/logger.js";
+
+const logger = createLogger("door-links.controller");
 
 /**
  * Handle a door state change.
@@ -36,7 +39,7 @@ export async function onDoorStateChange(doorDoc, newDs) {
 	for (const behaviorName of behaviorNames) {
 		const behavior = getBehavior(behaviorName);
 		if (!behavior) {
-			console.warn(`[eidolon-utilities] Unknown door-link behavior: "${behaviorName}"`);
+			logger.warn("Unknown door-link behavior.", { behaviorName });
 			continue;
 		}
 

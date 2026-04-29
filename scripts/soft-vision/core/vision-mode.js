@@ -13,6 +13,9 @@ import {
 	SETTING_SATURATION,
 } from "./constants.js";
 import { getNumberSetting } from "./settings.js";
+import { createLogger } from "../../common/observability/logger.js";
+
+const logger = createLogger("soft-vision.vision-mode");
 
 /**
  * Resolve the VisionMode class across Foundry versions.
@@ -77,7 +80,7 @@ function buildSoftVisionMode() {
 export function refreshVisionMode() {
 	const mode = buildSoftVisionMode();
 	if (!mode) {
-		console.warn(`[${MODULE_ID}] Soft Vision: required classes not available yet, deferring.`);
+		logger.warn("Required classes not available yet; deferring.");
 		return false;
 	}
 

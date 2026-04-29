@@ -5,6 +5,9 @@ import {
 } from "./constants.js";
 import { debugLog } from "./debug.js";
 import { duplicateData, localize } from "./utils.js";
+import { createLogger } from "../../common/observability/logger.js";
+
+const logger = createLogger("time-triggers.storage");
 
 export function getTimeTriggers(scene) {
   const stored = scene?.getFlag?.(MODULE_ID, FLAG_TIME_TRIGGERS);
@@ -96,7 +99,7 @@ export async function updateTimeTriggerHistory(scene, history) {
       await scene.setFlag(MODULE_ID, FLAG_TIME_TRIGGER_HISTORY, sanitized);
     }
   } catch (error) {
-    console.error(`${MODULE_ID} | Failed to persist time trigger history`, error);
+    logger.error("Failed to persist time trigger history.", error, { sceneId: scene?.id ?? null });
     ui.notifications?.error?.(
       localize(
         "EIDOLON.TimeTrigger.HistoryPersistError",

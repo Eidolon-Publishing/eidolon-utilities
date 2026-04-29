@@ -7,23 +7,29 @@
  *   - renderAmbientLightConfig: Inject UI controls
  */
 
-import { MODULE_ID } from "./core/constants.js";
 import { patchIlluminationShaders } from "./core/shader-patch.js";
 import { patchUniformUpdater } from "./core/uniforms.js";
 import { registerLightConfigUI } from "./ui/light-config.js";
+import { createHookRegistrationGuard } from "../common/foundry/hook-registration.js";
+import { createLogger } from "../common/observability/logger.js";
+
+const logger = createLogger("soft-light");
+const hookRegistration = createHookRegistrationGuard("soft-light", { logger });
 
 export function registerSoftLightHooks() {
-	Hooks.once("init", () => {
-		const count = patchIlluminationShaders();
-		console.log(`[${MODULE_ID}] Soft Light: patched ${count} illumination shaders`);
-	});
+	return hookRegistration.run(() => {
+		Hooks.once("init", () => {
+			const count = patchIlluminationShaders();
+			logger.info("Patched illumination shaders.", { count });
+		});
 
-	Hooks.once("setup", () => {
-		const ok = patchUniformUpdater();
-		if (ok) {
-			console.log(`[${MODULE_ID}] Soft Light: uniform updater installed`);
-		}
-	});
+		Hooks.once("setup", () => {
+			const ok = patchUniformUpdater();
+			if (ok) {
+				logger.info("Uniform updater installed.");
+			}
+		});
 
-	registerLightConfigUI();
+		registerLightConfigUI();
+	});
 }

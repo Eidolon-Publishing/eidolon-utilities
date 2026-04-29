@@ -15,8 +15,10 @@ import { requireCriteriaAccess } from "./permissions.js";
 import { updateTiles } from "./update-tiles.js";
 import { updatePlaceables } from "./update-placeables.js";
 import { nowMs } from "./utils.js";
+import { createLogger } from "../../common/observability/logger.js";
 
 const applyQueuesBySceneId = new Map();
+const logger = createLogger("criteria-engine.state");
 
 export function getState(scene) {
   scene = scene ?? game.scenes?.viewed;
@@ -33,7 +35,7 @@ async function applyStateInternal(newState, scene, queuedMs = 0) {
 
   const criteria = getSceneCriteria(scene);
   if (!criteria.length) {
-    console.warn(`${MODULE_ID} | applyState skipped: scene has no criteria.`);
+    logger.warn("Criteria apply skipped; scene has no criteria.", { sceneId: scene.id ?? null });
     return null;
   }
 

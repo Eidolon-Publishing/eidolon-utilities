@@ -1,12 +1,22 @@
 import { MODULE_ID } from "./core/constants.js";
+import { createHookRegistrationGuard } from "../common/foundry/hook-registration.js";
+import { createLogger } from "../common/observability/logger.js";
 import { api as criteriaApi } from "./core/api.js";
 import { canManageCriteria } from "./core/permissions.js";
 import { invalidateTileCriteriaCaches } from "./core/tiles.js";
 import { invalidatePlaceableCriteriaCaches } from "./core/placeables.js";
-import { getCriteriaSwitcher, toggleCriteriaSwitcher } from "./ui/switcher-service.js";
+import {
+  closeCriteriaSwitcher,
+  getCriteriaSwitcher,
+  openCriteriaSwitcher,
+  toggleCriteriaSwitcher
+} from "./ui/switcher-service.js";
 import { registerTileCriteriaConfigControls } from "./ui/TileCriteriaConfigControls.js";
 import { registerCheckboxLightProvider } from "./conventions/light-controls.js";
 import { registerDefaultConventions } from "./conventions/bracket-indexer.js";
+
+const logger = createLogger("criteria");
+const hookRegistration = createHookRegistrationGuard("criteria-engine", { logger });
 
 function toList(value) {
   if (Array.isArray(value)) return value;
@@ -154,46 +164,53 @@ function registerCriteriaCacheInvalidationHooks() {
 }
 
 export function registerCriteriaEngineHooks() {
-  registerDefaultConventions();
-  registerCheckboxLightProvider();
-  registerSceneControlButton();
-  registerTileCriteriaConfigControls();
-  registerCriteriaCacheInvalidationHooks();
+  return hookRegistration.run(() => {
+    registerDefaultConventions();
+    registerCheckboxLightProvider();
+    registerSceneControlButton();
+    registerTileCriteriaConfigControls();
+    registerCriteriaCacheInvalidationHooks();
 
-  Hooks.once("init", () => {
-    game.keybindings?.register?.(MODULE_ID, "toggleCriteriaSwitcher", {
-      name: "Toggle Criteria Switcher",
-      hint: "Open or close the criteria switcher window for live scene state updates.",
-      editable: [{ key: "KeyM", modifiers: ["Alt"] }],
-      onDown: () => {
-        if (!canManageCriteria(game.scenes?.viewed ?? null)) {
-          ui.notifications?.warn?.("You do not have permission to manage scene criteria.");
+    Hooks.once("init", () => {
+      game.keybindings?.register?.(MODULE_ID, "toggleCriteriaSwitcher", {
+        name: "Toggle Criteria Switcher",
+        hint: "Open or close the criteria switcher window for live scene state updates.",
+        editable: [{ key: "KeyM", modifiers: ["Alt"] }],
+        onDown: () => {
+          if (!canManageCriteria(game.scenes?.viewed ?? null)) {
+            ui.notifications?.warn?.("You do not have permission to manage scene criteria.");
+            return true;
+          }
+
+          toggleCriteriaSwitcher();
           return true;
-        }
-
-        toggleCriteriaSwitcher();
-        return true;
-      },
-      restricted: true,
-      precedence: CONST.KEYBINDING_PRECEDENCE.NORMAL
+        },
+        restricted: true,
+        precedence: CONST.KEYBINDING_PRECEDENCE.NORMAL
+      });
     });
-  });
 
-  Hooks.on("canvasReady", (canvas) => {
-    const switcher = getCriteriaSwitcher();
-    if (!switcher) return;
+    Hooks.on("canvasReady", (canvas) => {
+      const switcher = getCriteriaSwitcher();
+      if (!switcher) return;
 
-    switcher.setScene(canvas?.scene ?? game.scenes?.viewed ?? null);
-    switcher.render({ force: true });
-  });
+      switcher.setScene(canvas?.scene ?? game.scenes?.viewed ?? null);
+      switcher.render({ force: true });
+    });
 
-  Hooks.once("ready", () => {
-    const mod = game.modules?.get?.(MODULE_ID);
-    if (!mod) return;
+    Hooks.once("ready", () => {
+      const mod = game.modules?.get?.(MODULE_ID);
+      if (!mod) return;
 
-    if (!mod.api) mod.api = {};
-    mod.api.criteria = criteriaApi;
+      if (!mod.api) mod.api = {};
+      mod.api.criteria = {
+        ...criteriaApi,
+        openCriteriaSwitcher,
+        closeCriteriaSwitcher,
+        toggleCriteriaSwitcher
+      };
 
-    console.log(`${MODULE_ID} | Criteria engine API registered`);
+      logger.info("Criteria engine API registered.");
+    });
   });
 }

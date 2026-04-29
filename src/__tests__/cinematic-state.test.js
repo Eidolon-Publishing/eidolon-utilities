@@ -12,7 +12,7 @@ vi.mock("../../scripts/time-triggers/core/constants.js", () => ({
 	MODULE_ID: "eidolon-utilities",
 }));
 
-const { CinematicState } = await import("../../scripts/cinematic/ui/cinematic-state.js");
+const { CinematicState } = await import("../../scripts/cinematic/model/cinematic-state.js");
 
 describe("CinematicState", () => {
 	// ── Empty state shape ───────────────────────────────────────────────

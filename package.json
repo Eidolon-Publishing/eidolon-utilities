@@ -13,6 +13,7 @@
     "e2e:headed": "node ./node_modules/@playwright/test/cli.js test --headed",
     "e2e:ui": "node ./node_modules/@playwright/test/cli.js test --ui",
     "e2e:install": "node ./node_modules/@playwright/test/cli.js install chromium",
+    "architecture:check": "node scripts/architecture-guard.mjs",
     "package": "npm run build && cd dist && zip -r ../eidolon-utilities.zip .",
     "release": "node scripts/release.mjs"
   },

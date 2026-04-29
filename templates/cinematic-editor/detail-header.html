@@ -1,0 +1,49 @@
+<div class="cinematic-editor__detail-header">
+  {{#if detail.isSetup}}
+    <span class="cinematic-editor__detail-title">Setup</span>
+    <span class="cinematic-editor__detail-duration">{{detail.targetCount}} targets</span>
+    <button type="button" class="cinematic-editor__btn cinematic-editor__btn--small"
+            data-action="edit-setup">Edit JSON</button>
+  {{else if detail.isLanding}}
+    <span class="cinematic-editor__detail-title">Landing</span>
+    <span class="cinematic-editor__detail-duration">{{detail.targetCount}} targets</span>
+    <button type="button" class="cinematic-editor__btn cinematic-editor__btn--small"
+            data-action="edit-landing">Edit JSON</button>
+  {{else if detail.isDelay}}
+    <span class="cinematic-editor__detail-title">Delay</span>
+    <input type="number" class="cinematic-editor__delay-input" value="{{detail.delay}}"
+           data-action="change-delay" min="0" step="100" /> <span>ms</span>
+    <span style="flex:1"></span>
+    <button type="button" class="cinematic-editor__btn cinematic-editor__btn--danger cinematic-editor__btn--small"
+            data-action="delete-entry">Delete</button>
+  {{else if detail.isEmit}}
+    <span class="cinematic-editor__detail-title">Emit</span>
+    <span style="flex:1"></span>
+    <button type="button" class="cinematic-editor__btn cinematic-editor__btn--danger cinematic-editor__btn--small"
+            data-action="delete-entry">Delete</button>
+  {{else if detail.isSound}}
+    <span class="cinematic-editor__detail-title">Sound</span>
+    <span class="cinematic-editor__detail-duration">{{detail.soundFilename}}</span>
+    <span style="flex:1"></span>
+    <button type="button" class="cinematic-editor__btn cinematic-editor__btn--danger cinematic-editor__btn--small"
+            data-action="delete-entry">Delete</button>
+  {{else if detail.isStopSound}}
+    <span class="cinematic-editor__detail-title">Stop Sound</span>
+    <span style="flex:1"></span>
+    <button type="button" class="cinematic-editor__btn cinematic-editor__btn--danger cinematic-editor__btn--small"
+            data-action="delete-entry">Delete</button>
+  {{else if detail.isParallel}}
+    <span class="cinematic-editor__detail-title">Parallel</span>
+    <span style="flex:1"></span>
+    <button type="button" class="cinematic-editor__btn cinematic-editor__btn--danger cinematic-editor__btn--small"
+            data-action="delete-entry">Delete</button>
+  {{else}}
+    <span class="cinematic-editor__detail-title">Step {{detail.stepNumber}}</span>
+    <div class="cinematic-editor__step-duration-field">
+      <label>Duration (ms)</label>
+      <input type="number" data-action="step-duration" value="{{detail.stepDuration}}" min="0" step="100" />
+    </div>
+    <button type="button" class="cinematic-editor__btn cinematic-editor__btn--danger cinematic-editor__btn--small"
+            data-action="delete-entry">Delete</button>
+  {{/if}}
+</div>

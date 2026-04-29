@@ -1,0 +1,61 @@
+{{#if detail.isParallel}}
+<div class="cinematic-editor__entry-config">
+  <label class="cinematic-editor__config-item">
+    <span>Branches</span>
+    <span>{{detail.branchCount}}</span>
+  </label>
+  <label class="cinematic-editor__config-item">
+    <span>Join</span>
+    <select data-action="change-parallel-join">
+      <option value="all" {{#if detail.joinIsAll}}selected{{/if}}>All</option>
+      <option value="any" {{#if detail.joinIsAny}}selected{{/if}}>Any</option>
+    </select>
+  </label>
+  <label class="cinematic-editor__config-item">
+    <span>Overflow</span>
+    <select data-action="change-parallel-overflow">
+      <option value="detach" {{#if detail.overflowIsDetach}}selected{{/if}}>Detach</option>
+      <option value="cancel" {{#if detail.overflowIsCancel}}selected{{/if}}>Cancel</option>
+    </select>
+  </label>
+  <button type="button" class="cinematic-editor__btn cinematic-editor__btn--small"
+          data-action="add-branch">+ Branch</button>
+  <button type="button" class="cinematic-editor__btn cinematic-editor__btn--small"
+          data-action="edit-parallel-json">Raw JSON</button>
+</div>
+<div class="cinematic-editor__branches">
+  {{#each detail.branches}}
+  <div class="cinematic-editor__branch" data-branch-index="{{branchIndex}}">
+    <div class="cinematic-editor__branch-header">
+      <span class="cinematic-editor__branch-label">{{label}}</span>
+      <button type="button" class="cinematic-editor__btn--icon cinematic-editor__btn--danger"
+              data-action="remove-branch" data-branch-index="{{branchIndex}}"
+              title="Remove branch"><i class="fa-solid fa-trash"></i></button>
+    </div>
+    <div class="cinematic-editor__branch-entries">
+      {{#each entries}}
+      <div class="cinematic-editor__branch-entry {{#if isDelay}}cinematic-editor__branch-entry--delay{{/if}}{{#if isAwait}}cinematic-editor__branch-entry--await{{/if}}{{#if isEmit}}cinematic-editor__branch-entry--emit{{/if}}{{#if isSound}}cinematic-editor__branch-entry--sound{{/if}}{{#if isStopSound}}cinematic-editor__branch-entry--stopSound{{/if}}{{#if isStep}}cinematic-editor__branch-entry--step{{/if}}"
+           data-branch-index="{{../branchIndex}}" data-branch-entry-index="{{branchEntryIndex}}">
+        <span class="cinematic-editor__branch-entry-label">{{label}}</span>
+        <span class="cinematic-editor__branch-entry-sub">{{sub}}</span>
+        <button type="button" class="cinematic-editor__btn--icon cinematic-editor__btn--danger"
+                data-action="remove-branch-entry" data-branch-index="{{../branchIndex}}"
+                data-branch-entry-index="{{branchEntryIndex}}"
+                title="Remove"><i class="fa-solid fa-xmark"></i></button>
+      </div>
+      {{/each}}
+    </div>
+    <div class="cinematic-editor__branch-actions">
+      <button type="button" class="cinematic-editor__btn cinematic-editor__btn--small"
+              data-action="add-branch-step" data-branch-index="{{branchIndex}}">+ Step</button>
+      <button type="button" class="cinematic-editor__btn cinematic-editor__btn--small"
+              data-action="add-branch-delay" data-branch-index="{{branchIndex}}">+ Delay</button>
+      <button type="button" class="cinematic-editor__btn cinematic-editor__btn--small"
+              data-action="add-branch-sound" data-branch-index="{{branchIndex}}">+ Sound</button>
+      <button type="button" class="cinematic-editor__btn cinematic-editor__btn--small"
+              data-action="add-branch-stopSound" data-branch-index="{{branchIndex}}">+ Stop</button>
+    </div>
+  </div>
+  {{/each}}
+</div>
+{{/if}}

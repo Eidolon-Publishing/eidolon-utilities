@@ -1,10 +1,7 @@
 import { describe, expect, it } from "vitest";
 import ClipperLib from "clipper-lib";
-import {
-	shapeToClipperPath,
-	clipperPathToPolygonShape,
-	mergeShapes,
-} from "../../scripts/region-shapes/core/merge-shapes.js";
+import { mergeShapes } from "../../scripts/region-shapes/core/merge-shapes.js";
+import { shapeToClipperPath, clipperPathToPolygonShape } from "../../scripts/region-shapes/core/shape-clipper-paths.js";
 
 const SF = 100; // default scaling factor
 

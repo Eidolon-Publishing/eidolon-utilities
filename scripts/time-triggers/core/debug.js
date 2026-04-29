@@ -1,9 +1,10 @@
-import { MODULE_ID } from "./constants.js";
+import { createLogger, MODULE_ID } from "../../common/observability/logger.js";
 import { getDebugSetting, onDebugSettingChange, refreshDebugSettingCache } from "./settings.js";
 
 let debugEnabled = false;
 let initialized = false;
 let unsubscribe = null;
+const logger = createLogger("time-triggers", { debugEnabled: () => debugEnabled });
 
 function updateDebugState(value) {
   debugEnabled = Boolean(value);
@@ -15,7 +16,7 @@ function ensureInitialized() {
   updateDebugState(getDebugSetting());
   unsubscribe = onDebugSettingChange((value) => {
     updateDebugState(value);
-    console.info(`${MODULE_ID} | Debug ${debugEnabled ? "enabled" : "disabled"}`);
+    logger.info(`Debug ${debugEnabled ? "enabled" : "disabled"}.`);
   });
 }
 
@@ -24,18 +25,6 @@ function shouldLog() {
     ensureInitialized();
   }
   return debugEnabled;
-}
-
-function formatArgs(args) {
-  if (!args.length) {
-    return [`${MODULE_ID} |`];
-  }
-
-  const [first, ...rest] = args;
-  if (typeof first === "string") {
-    return [`${MODULE_ID} | ${first}`, ...rest];
-  }
-  return [`${MODULE_ID} |`, first, ...rest];
 }
 
 export function initializeDebug() {
@@ -58,15 +47,16 @@ export function syncDebugState() {
 
 export function debugLog(...args) {
   if (!shouldLog()) return;
-  console.debug(...formatArgs(args));
+  const [message = "", context = null] = args;
+  logger.debug(message, context);
 }
 
 export function debugGroup(...args) {
   if (!shouldLog()) return;
-  console.group(...formatArgs(args));
+  const [message = "", context = null] = args;
+  logger.debug(message, context);
 }
 
 export function debugGroupEnd() {
   if (!shouldLog()) return;
-  console.groupEnd();
 }

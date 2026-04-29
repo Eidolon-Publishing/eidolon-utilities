@@ -1,0 +1,15 @@
+<div class="cinematic-editor__cinematic-bar">
+  <select data-action="change-cinematic" class="cinematic-editor__cinematic-select">
+    {{#each cinematicOptions}}
+    <option value="{{value}}" {{#if selected}}selected{{/if}}>{{label}}</option>
+    {{/each}}
+  </select>
+  <button type="button" class="cinematic-editor__btn cinematic-editor__btn--icon cinematic-editor__btn--small"
+          data-action="add-cinematic" title="New cinematic"><i class="fa-solid fa-plus"></i></button>
+  <button type="button" class="cinematic-editor__btn cinematic-editor__btn--icon cinematic-editor__btn--small"
+          data-action="rename-cinematic" title="Rename"><i class="fa-solid fa-pen"></i></button>
+  {{#if hasMultipleCinematics}}
+  <button type="button" class="cinematic-editor__btn cinematic-editor__btn--icon cinematic-editor__btn--small cinematic-editor__btn--danger"
+          data-action="remove-cinematic" title="Remove"><i class="fa-solid fa-trash"></i></button>
+  {{/if}}
+</div>

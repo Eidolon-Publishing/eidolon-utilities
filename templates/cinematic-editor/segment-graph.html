@@ -1,0 +1,23 @@
+<div class="cinematic-editor__segment-graph-area">
+  <div class="cinematic-editor__segment-graph" style="width: {{segmentGraph.totalWidthPx}}px;">
+    {{#each segmentGraph.nodes}}
+    <div class="cinematic-editor__segment-node {{#if isActive}}cinematic-editor__segment-node--active{{/if}} {{#if isEntry}}cinematic-editor__segment-node--entry{{/if}} {{#if isOrphan}}cinematic-editor__segment-node--orphan{{/if}}"
+         style="left: {{leftPx}}px; width: {{widthPx}}px;"
+         data-action="select-segment" data-segment-name="{{name}}">
+      <span class="cinematic-editor__segment-node-name">{{name}}</span>
+      <span class="cinematic-editor__segment-node-duration">{{durationLabel}}</span>
+      {{#if hasGate}}<i class="fa-solid fa-lock cinematic-editor__segment-node-gate" title="Gate: {{gateEvent}}"></i>{{/if}}
+    </div>
+    {{/each}}
+
+    {{#each segmentGraph.edges}}
+    <div class="cinematic-editor__segment-edge {{#if isCrossScene}}cinematic-editor__segment-edge--cross-scene{{/if}}"
+         style="left: {{fromRightPx}}px; width: {{toLeftPx}}px;">
+      <div class="cinematic-editor__segment-edge-line"></div>
+      {{#if gateLabel}}<span class="cinematic-editor__segment-edge-label">{{gateLabel}}</span>{{/if}}
+    </div>
+    {{/each}}
+  </div>
+  <button type="button" class="cinematic-editor__btn cinematic-editor__btn--icon cinematic-editor__btn--small cinematic-editor__segment-add-btn"
+          data-action="add-segment" title="Add segment"><i class="fa-solid fa-plus"></i></button>
+</div>

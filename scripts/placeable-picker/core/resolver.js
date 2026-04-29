@@ -1,12 +1,15 @@
 /**
  * Shared selector resolution — resolves selector strings to placeable document(s).
  *
- * Generalizes resolveTarget() from cinematic/runtime.js so it can be
- * reused by the picker, cinematic engine, and any future consumer.
+ * General selector resolver reused by the picker, cinematic engine,
+ * and any future consumer that needs placeable document targets.
  */
 
 import { MODULE_ID } from "../../time-triggers/core/constants.js";
 import { parseSelector } from "./selectors.js";
+import { createLogger } from "../../common/observability/logger.js";
+
+const logger = createLogger("placeable-picker.resolver");
 
 /**
  * Normalize a Tagger/UUID result into a { placeable, doc } pair.
@@ -89,7 +92,7 @@ export function resolveSelector(selector, scene) {
 function resolveSpecial(value) {
 	if (value === "$particles") {
 		if (!game.modules.get("fxmaster")?.active) {
-			console.warn(`[${MODULE_ID}] Picker: FXMaster not active, cannot resolve "$particles".`);
+			logger.warn("FXMaster not active; cannot resolve particles selector.");
 			return null;
 		}
 		const target = canvas.particleeffects;
@@ -104,7 +107,7 @@ function resolveSpecial(value) {
 function resolveTag(tagName, scene, all) {
 	const Tagger = getTaggerAPI();
 	if (!Tagger) {
-		console.warn(`[${MODULE_ID}] Picker: Tagger not available, cannot resolve tag "${tagName}".`);
+		logger.warn("Tagger not available; cannot resolve tag selector.", { tagName });
 		return null;
 	}
 
@@ -163,7 +166,7 @@ function resolveById(docId, scene) {
 function resolveMultiTag(tags, scene, matchAny) {
 	const Tagger = getTaggerAPI();
 	if (!Tagger) {
-		console.warn(`[${MODULE_ID}] Picker: Tagger not available, cannot resolve multi-tag.`);
+		logger.warn("Tagger not available; cannot resolve multi-tag selector.", { tags, matchAny });
 		return null;
 	}
 

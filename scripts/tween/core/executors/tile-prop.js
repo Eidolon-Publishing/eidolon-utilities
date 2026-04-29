@@ -1,5 +1,8 @@
 import { registerTweenType } from "../registry.js";
 import { resolveEasing } from "../easing.js";
+import { createLogger } from "../../../common/observability/logger.js";
+
+const logger = createLogger("tween.executor.tile-prop");
 
 /**
  * Validate tile-prop tween parameters.
@@ -44,7 +47,7 @@ async function execute(params, opts = {}) {
 	const { uuid, attribute, value: targetValue } = params;
 	const uuids = Array.isArray(uuid) ? uuid : [uuid];
 	if (uuids.length === 0) {
-		console.warn("tile-prop tween: empty uuid array, nothing to animate.");
+		logger.warn("Empty uuid array; nothing to animate.");
 		return true;
 	}
 	const {
@@ -68,7 +71,11 @@ async function execute(params, opts = {}) {
 		// Read current value from source data
 		const sourceValue = foundry.utils.getProperty(doc._source, attribute);
 		if (typeof sourceValue !== "number") {
-			console.warn(`tile-prop tween: source value at '${attribute}' on ${id} is not a number (got ${typeof sourceValue}). Skipping.`);
+			logger.warn("Source value is not numeric; skipping.", {
+				id,
+				attribute,
+				sourceType: typeof sourceValue
+			});
 			return false;
 		}
 

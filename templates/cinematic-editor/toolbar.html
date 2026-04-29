@@ -1,0 +1,23 @@
+<header class="cinematic-editor__toolbar">
+  <div class="cinematic-editor__toolbar-left">
+    <button type="button" class="cinematic-editor__btn cinematic-editor__btn--icon"
+            data-action="play-preview" title="Preview"><i class="fa-solid fa-play"></i></button>
+    <button type="button" class="cinematic-editor__btn cinematic-editor__btn--icon"
+            data-action="undo" title="Undo (Ctrl+Z)" {{#unless canUndo}}disabled{{/unless}}><i class="fa-solid fa-arrow-rotate-left"></i></button>
+    <button type="button" class="cinematic-editor__btn cinematic-editor__btn--icon"
+            data-action="redo" title="Redo (Ctrl+Shift+Z)" {{#unless canRedo}}disabled{{/unless}}><i class="fa-solid fa-arrow-rotate-right"></i></button>
+    <button type="button" class="cinematic-editor__btn cinematic-editor__btn--icon"
+            data-action="validate" title="Validate"><i class="fa-solid fa-circle-check"></i></button>
+    <button type="button" class="cinematic-editor__btn cinematic-editor__btn--icon"
+            data-action="open-tracking" title="Tracking"><i class="fa-solid fa-eye"></i></button>
+  </div>
+  <span class="cinematic-editor__scene-name">{{sceneName}}</span>
+  <div class="cinematic-editor__toolbar-right">
+    <button type="button" class="cinematic-editor__btn{{#if dirty}} cinematic-editor__btn--accent{{/if}}"
+            data-action="save">Save</button>
+    <button type="button" class="cinematic-editor__btn cinematic-editor__btn--icon"
+            data-action="export-json" title="Copy JSON"><i class="fa-solid fa-clipboard"></i></button>
+    <button type="button" class="cinematic-editor__btn cinematic-editor__btn--icon"
+            data-action="import-json" title="Import JSON"><i class="fa-solid fa-file-import"></i></button>
+  </div>
+</header>

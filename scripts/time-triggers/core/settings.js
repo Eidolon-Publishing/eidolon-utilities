@@ -8,39 +8,12 @@ import {
   TIME_FORMAT_12_HOUR,
   TIME_FORMAT_24_HOUR
 } from "./constants.js";
+import { createSettingChangeChannel } from "./setting-change-channel.js";
 import { localize } from "./utils.js";
+import { createLogger } from "../../common/observability/logger.js";
 
-const debugChangeHandlers = new Set();
-const manageTimeChangeHandlers = new Set();
-const secondsPerRoundChangeHandlers = new Set();
-const timeFormatChangeHandlers = new Set();
-let cachedDebugValue = false;
-let cachedManageTimeValue = false;
-let cachedSecondsPerRoundValue = DEFAULT_SECONDS_PER_ROUND;
-let cachedTimeFormatValue = TIME_FORMAT_12_HOUR;
 let settingsRegistered = false;
-
-function notifyDebugChange(value) {
-  cachedDebugValue = Boolean(value);
-  for (const handler of debugChangeHandlers) {
-    try {
-      handler(cachedDebugValue);
-    } catch (error) {
-      console.error(`${MODULE_ID} | Debug change handler failed`, error);
-    }
-  }
-}
-
-function notifyManageTimeChange(value) {
-  cachedManageTimeValue = Boolean(value);
-  for (const handler of manageTimeChangeHandlers) {
-    try {
-      handler(cachedManageTimeValue);
-    } catch (error) {
-      console.error(`${MODULE_ID} | Manage time change handler failed`, error);
-    }
-  }
-}
+const logger = createLogger("time-triggers.settings");
 
 function normalizeTimeFormatValue(value) {
   return value === TIME_FORMAT_24_HOUR ? TIME_FORMAT_24_HOUR : TIME_FORMAT_12_HOUR;
@@ -54,28 +27,44 @@ function normalizeSecondsPerRoundValue(value) {
   return numeric;
 }
 
+const debugSettingChannel = createSettingChangeChannel({
+  defaultValue: false,
+  normalize: Boolean,
+  errorMessage: `${MODULE_ID} | Debug change handler failed`
+});
+
+const manageTimeSettingChannel = createSettingChangeChannel({
+  defaultValue: false,
+  normalize: Boolean,
+  errorMessage: `${MODULE_ID} | Manage time change handler failed`
+});
+
+const secondsPerRoundSettingChannel = createSettingChangeChannel({
+  defaultValue: DEFAULT_SECONDS_PER_ROUND,
+  normalize: normalizeSecondsPerRoundValue,
+  errorMessage: `${MODULE_ID} | Seconds-per-round change handler failed`
+});
+
+const timeFormatSettingChannel = createSettingChangeChannel({
+  defaultValue: TIME_FORMAT_12_HOUR,
+  normalize: normalizeTimeFormatValue,
+  errorMessage: `${MODULE_ID} | Time format change handler failed`
+});
+
+function notifyDebugChange(value) {
+  debugSettingChannel.notify(value);
+}
+
+function notifyManageTimeChange(value) {
+  manageTimeSettingChannel.notify(value);
+}
+
 function notifySecondsPerRoundChange(value) {
-  const normalized = normalizeSecondsPerRoundValue(value);
-  cachedSecondsPerRoundValue = normalized;
-  for (const handler of secondsPerRoundChangeHandlers) {
-    try {
-      handler(normalized);
-    } catch (error) {
-      console.error(`${MODULE_ID} | Seconds-per-round change handler failed`, error);
-    }
-  }
+  secondsPerRoundSettingChannel.notify(value);
 }
 
 function notifyTimeFormatChange(value) {
-  const normalized = normalizeTimeFormatValue(value);
-  cachedTimeFormatValue = normalized;
-  for (const handler of timeFormatChangeHandlers) {
-    try {
-      handler(normalized);
-    } catch (error) {
-      console.error(`${MODULE_ID} | Time format change handler failed`, error);
-    }
-  }
+  timeFormatSettingChannel.notify(value);
 }
 
 export function registerTimeTriggerSettings() {
@@ -83,9 +72,7 @@ export function registerTimeTriggerSettings() {
   settingsRegistered = true;
 
   if (!game?.settings?.register) {
-    console.warn(
-      `${MODULE_ID} | game.settings.register is unavailable. Module settings could not be registered.`
-    );
+    logger.warn("game.settings.register is unavailable. Module settings could not be registered.");
     return;
   }
 
@@ -108,8 +95,7 @@ export function registerTimeTriggerSettings() {
     game.settings.registerChange(MODULE_ID, SETTING_DEBUG, notifyDebugChange);
   }
 
-  cachedDebugValue = getDebugSetting();
-  notifyDebugChange(cachedDebugValue);
+  notifyDebugChange(getDebugSetting());
 
   game.settings.register(MODULE_ID, SETTING_MANAGE_TIME, {
     name: localize("EIDOLON.TimeTrigger.ManageTimeSettingName", "Manage Game Time"),
@@ -128,8 +114,7 @@ export function registerTimeTriggerSettings() {
     game.settings.registerChange(MODULE_ID, SETTING_MANAGE_TIME, notifyManageTimeChange);
   }
 
-  cachedManageTimeValue = getManageTimeSetting();
-  notifyManageTimeChange(cachedManageTimeValue);
+  notifyManageTimeChange(getManageTimeSetting());
 
   game.settings.register(MODULE_ID, SETTING_SECONDS_PER_ROUND, {
     name: localize(
@@ -156,8 +141,7 @@ export function registerTimeTriggerSettings() {
     );
   }
 
-  cachedSecondsPerRoundValue = normalizeSecondsPerRoundValue(getSecondsPerRoundSetting());
-  notifySecondsPerRoundChange(cachedSecondsPerRoundValue);
+  notifySecondsPerRoundChange(getSecondsPerRoundSetting());
 
   game.settings.register(MODULE_ID, SETTING_TIME_FORMAT, {
     name: localize("EIDOLON.TimeTrigger.TimeFormatSettingName", "Trigger Time Format"),
@@ -186,8 +170,7 @@ export function registerTimeTriggerSettings() {
     game.settings.registerChange(MODULE_ID, SETTING_TIME_FORMAT, notifyTimeFormatChange);
   }
 
-  cachedTimeFormatValue = normalizeTimeFormatValue(getTimeFormatSetting());
-  notifyTimeFormatChange(cachedTimeFormatValue);
+  notifyTimeFormatChange(getTimeFormatSetting());
 }
 
 export function getDebugSetting() {
@@ -196,14 +179,14 @@ export function getDebugSetting() {
       return Boolean(game.settings.get(MODULE_ID, SETTING_DEBUG));
     }
   } catch (error) {
-    console.error(`${MODULE_ID} | Failed to read debug setting`, error);
+    logger.error("Failed to read debug setting.", error);
   }
   return false;
 }
 
 export function refreshDebugSettingCache() {
-  cachedDebugValue = getDebugSetting();
-  return cachedDebugValue;
+  notifyDebugChange(getDebugSetting());
+  return debugSettingChannel.value;
 }
 
 export function getManageTimeSetting() {
@@ -212,7 +195,7 @@ export function getManageTimeSetting() {
       return Boolean(game.settings.get(MODULE_ID, SETTING_MANAGE_TIME));
     }
   } catch (error) {
-    console.error(`${MODULE_ID} | Failed to read manage time setting`, error);
+    logger.error("Failed to read manage time setting.", error);
   }
   return false;
 }
@@ -224,7 +207,7 @@ export function getTimeFormatSetting() {
       return value === TIME_FORMAT_24_HOUR ? TIME_FORMAT_24_HOUR : TIME_FORMAT_12_HOUR;
     }
   } catch (error) {
-    console.error(`${MODULE_ID} | Failed to read time format setting`, error);
+    logger.error("Failed to read time format setting.", error);
   }
   return TIME_FORMAT_12_HOUR;
 }
@@ -236,75 +219,23 @@ export function getSecondsPerRoundSetting() {
       return normalizeSecondsPerRoundValue(value);
     }
   } catch (error) {
-    console.error(`${MODULE_ID} | Failed to read seconds-per-round setting`, error);
+    logger.error("Failed to read seconds-per-round setting.", error);
   }
   return DEFAULT_SECONDS_PER_ROUND;
 }
 
 export function onDebugSettingChange(handler) {
-  if (typeof handler !== "function") {
-    return () => {};
-  }
-
-  debugChangeHandlers.add(handler);
-  try {
-    handler(cachedDebugValue);
-  } catch (error) {
-    console.error(`${MODULE_ID} | Debug change handler failed`, error);
-  }
-
-  return () => {
-    debugChangeHandlers.delete(handler);
-  };
+  return debugSettingChannel.subscribe(handler);
 }
 
 export function onManageTimeSettingChange(handler) {
-  if (typeof handler !== "function") {
-    return () => {};
-  }
-
-  manageTimeChangeHandlers.add(handler);
-  try {
-    handler(cachedManageTimeValue);
-  } catch (error) {
-    console.error(`${MODULE_ID} | Manage time change handler failed`, error);
-  }
-
-  return () => {
-    manageTimeChangeHandlers.delete(handler);
-  };
+  return manageTimeSettingChannel.subscribe(handler);
 }
 
 export function onTimeFormatSettingChange(handler) {
-  if (typeof handler !== "function") {
-    return () => {};
-  }
-
-  timeFormatChangeHandlers.add(handler);
-  try {
-    handler(cachedTimeFormatValue);
-  } catch (error) {
-    console.error(`${MODULE_ID} | Time format change handler failed`, error);
-  }
-
-  return () => {
-    timeFormatChangeHandlers.delete(handler);
-  };
+  return timeFormatSettingChannel.subscribe(handler);
 }
 
 export function onSecondsPerRoundSettingChange(handler) {
-  if (typeof handler !== "function") {
-    return () => {};
-  }
-
-  secondsPerRoundChangeHandlers.add(handler);
-  try {
-    handler(cachedSecondsPerRoundValue);
-  } catch (error) {
-    console.error(`${MODULE_ID} | Seconds-per-round change handler failed`, error);
-  }
-
-  return () => {
-    secondsPerRoundChangeHandlers.delete(handler);
-  };
+  return secondsPerRoundSettingChannel.subscribe(handler);
 }

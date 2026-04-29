@@ -8,15 +8,26 @@
  * This is a generic container — it has zero knowledge of its content.
  */
 
-import { CSS_PREFIX, Z_INDEX } from "./constants.js";
-import { canvasToScreen, getZoom, resolveUnit } from "./position.js";
-import { attachClickOutside, attachRightClickOutside, attachEscape } from "./dismissal.js";
+import { resolveCanvasPopupAnchor } from "./anchor-model.js";
+import { attachCanvasPopupDismissals } from "./canvas-popup-dismissals.js";
+import {
+	applyCanvasPopupContentWidth,
+	createCanvasPopupDom,
+	removeCanvasPopupElement,
+	revealCanvasPopupElement,
+	setCanvasPopupContent
+} from "./canvas-popup-dom.js";
+import {
+	INITIAL_POPUP_SCREEN_POSITION,
+	repositionCanvasPopup
+} from "./popup-positioner.js";
+import { createCanvasPopupEventBus } from "./canvas-popup-events.js";
+import { CanvasPopupTrackingController } from "./canvas-popup-tracking.js";
+import { createLogger } from "../../common/observability/logger.js";
 
 /** @type {Set<CanvasPopup>} All mounted instances. */
 const instances = new Set();
-
-const VIEWPORT_MARGIN = 8;
-const POSITION_TOLERANCE = 0.5;
+const logger = createLogger("canvas-popup.core");
 
 export class CanvasPopup {
 	/**
@@ -34,7 +45,7 @@ export class CanvasPopup {
 	 * @param {HTMLElement | string} [options.content]
 	 */
 	constructor(options = {}) {
-		this._anchor = this._resolveAnchor(options.anchor);
+		this._anchor = resolveCanvasPopupAnchor(options.anchor);
 		this._offset = { x: options.offset?.x ?? 0, y: options.offset?.y ?? 0 };
 		this._anchorX = options.anchorX ?? "left";
 		this._anchorY = options.anchorY ?? "top";
@@ -57,10 +68,9 @@ export class CanvasPopup {
 		this.isOpen = false;
 
 		this._cleanups = [];
-		this._listeners = new Map();
-		this._hookId = null;
-		this._tickerFn = null;
-		this._lastScreenPos = { x: -99999, y: -99999 };
+		this._events = createCanvasPopupEventBus({ logger });
+		this._tracking = new CanvasPopupTrackingController();
+		this._lastScreenPos = { ...INITIAL_POPUP_SCREEN_POSITION };
 	}
 
 	// ── Public API ────────────────────────────────────────────────────────
@@ -72,56 +82,26 @@ export class CanvasPopup {
 	mount() {
 		if (this.isOpen) return this;
 
-		// Build DOM
-		const root = document.createElement("div");
-		root.className = CSS_PREFIX;
-		if (this._cssClass) root.classList.add(...this._cssClass.split(/\s+/));
-		root.style.position = "fixed";
-		root.style.zIndex = Z_INDEX;
-
-		const contentWrap = document.createElement("div");
-		contentWrap.className = `${CSS_PREFIX}__content`;
-		root.appendChild(contentWrap);
-
+		const { root, contentWrap } = createCanvasPopupDom({ cssClass: this._cssClass });
 		this.element = root;
 		this._contentWrap = contentWrap;
 
-		// Apply explicit width
-		const resolvedWidth = this._resolveWidth();
-		if (resolvedWidth != null) {
-			contentWrap.style.width = `${resolvedWidth}px`;
-			contentWrap.style.minWidth = "0";
-			contentWrap.style.boxSizing = "border-box";
-		}
+		applyCanvasPopupContentWidth({
+			contentWrap,
+			width: this._width,
+			anchor: this._anchor,
+			sizeUnit: this._sizeUnit
+		});
 
-		// Initial content
 		if (this._initialContent) {
 			this.setContent(this._initialContent);
 		}
 
-		// Append to DOM
 		document.body.appendChild(root);
-
-		// Initial position (before visible, so no flash)
 		this.reposition();
+		revealCanvasPopupElement(root, this._animate);
 
-		// Animate in
-		if (this._animate) {
-			requestAnimationFrame(() => {
-				if (this.element) this.element.classList.add(`${CSS_PREFIX}--visible`);
-			});
-		} else {
-			root.classList.add(`${CSS_PREFIX}--visible`);
-		}
-
-		// Pan/zoom tracking
-		this._hookId = Hooks.on("canvasPan", () => this.reposition());
-
-		// Placeable movement tracking via ticker
-		if (this._anchor.placeable && canvas.app?.ticker) {
-			this._tickerFn = () => this.reposition();
-			canvas.app.ticker.add(this._tickerFn);
-		}
+		this._tracking.bind(this._anchor, () => this.reposition());
 
 		// Dismissal handlers
 		const dismissFn = (reason) => {
@@ -129,15 +109,11 @@ export class CanvasPopup {
 			this.destroy();
 		};
 
-		if (this._dismiss.clickOutside) {
-			this._cleanups.push(attachClickOutside(root, () => dismissFn("clickOutside")));
-		}
-		if (this._dismiss.rightClickOutside) {
-			this._cleanups.push(attachRightClickOutside(root, () => dismissFn("rightClickOutside")));
-		}
-		if (this._dismiss.escape) {
-			this._cleanups.push(attachEscape(root, () => dismissFn("escape")));
-		}
+		this._cleanups.push(...attachCanvasPopupDismissals({
+			root,
+			dismiss: this._dismiss,
+			onDismiss: dismissFn
+		}));
 
 		this.isOpen = true;
 		instances.add(this);
@@ -158,34 +134,12 @@ export class CanvasPopup {
 		for (const fn of this._cleanups) fn();
 		this._cleanups.length = 0;
 
-		// Cleanup pan hook
-		if (this._hookId != null) {
-			Hooks.off("canvasPan", this._hookId);
-			this._hookId = null;
-		}
-
-		// Cleanup ticker
-		if (this._tickerFn && canvas.app?.ticker) {
-			canvas.app.ticker.remove(this._tickerFn);
-			this._tickerFn = null;
-		}
+		this._tracking.dispose();
 
 		const el = this.element;
 		if (!el) return;
 
-		if (this._animate) {
-			el.classList.remove(`${CSS_PREFIX}--visible`);
-			const onEnd = () => {
-				el.removeEventListener("transitionend", onEnd);
-				el.remove();
-			};
-			el.addEventListener("transitionend", onEnd);
-			// Fallback if transitionend doesn't fire
-			setTimeout(() => el.remove(), 200);
-		} else {
-			el.remove();
-		}
-
+		removeCanvasPopupElement(el, this._animate);
 		this.element = null;
 		this._contentWrap = null;
 		this._emit("close");
@@ -200,12 +154,7 @@ export class CanvasPopup {
 			this._initialContent = content;
 			return;
 		}
-		this._contentWrap.innerHTML = "";
-		if (typeof content === "string") {
-			this._contentWrap.innerHTML = content;
-		} else if (content instanceof HTMLElement) {
-			this._contentWrap.appendChild(content);
-		}
+		setCanvasPopupContent(this._contentWrap, content);
 	}
 
 	/**
@@ -213,20 +162,10 @@ export class CanvasPopup {
 	 * @param {{ x: number, y: number } | { placeable: PlaceableObject } | { document: object }} newAnchor
 	 */
 	setAnchor(newAnchor) {
-		// Clean up old ticker if switching away from placeable
-		const hadPlaceable = !!this._anchor.placeable;
-		this._anchor = this._resolveAnchor(newAnchor);
-		const hasPlaceable = !!this._anchor.placeable;
+		this._anchor = resolveCanvasPopupAnchor(newAnchor);
+		if (this.isOpen) this._tracking.syncAnchor(this._anchor);
 
-		if (hadPlaceable && !hasPlaceable && this._tickerFn && canvas.app?.ticker) {
-			canvas.app.ticker.remove(this._tickerFn);
-			this._tickerFn = null;
-		} else if (!hadPlaceable && hasPlaceable && this.isOpen && canvas.app?.ticker && !this._tickerFn) {
-			this._tickerFn = () => this.reposition();
-			canvas.app.ticker.add(this._tickerFn);
-		}
-
-		this._lastScreenPos = { x: -99999, y: -99999 };
+		this._lastScreenPos = { ...INITIAL_POPUP_SCREEN_POSITION };
 		this.reposition();
 	}
 
@@ -235,73 +174,18 @@ export class CanvasPopup {
 	 */
 	reposition() {
 		if (!this.element) return;
-
-		const anchor = this._getAnchorCanvasPoint();
-		if (!anchor) return;
-
-		const zoom = getZoom();
-		const useScale = this._sizeUnit !== "screen";
-
-		// Resolve offset in canvas pixels
-		const offsetX = resolveUnit(this._offset.x, this._sizeUnit);
-		const offsetY = resolveUnit(this._offset.y, this._sizeUnit);
-
-		// Canvas point with offset applied
-		const canvasPoint = {
-			x: anchor.x + offsetX,
-			y: anchor.y + offsetY,
-		};
-
-		// Convert to screen
-		const screen = canvasToScreen(canvasPoint);
-
-		// Early exit if position hasn't meaningfully changed (ticker optimization)
-		if (
-			Math.abs(screen.x - this._lastScreenPos.x) < POSITION_TOLERANCE &&
-			Math.abs(screen.y - this._lastScreenPos.y) < POSITION_TOLERANCE
-		) {
-			return;
-		}
-		this._lastScreenPos = { x: screen.x, y: screen.y };
-
-		// Apply anchor origin offset (after scale)
-		const el = this.element;
-		const scale = useScale ? zoom : 1;
-
-		// Set scale first so we can measure with correct dimensions
-		if (useScale) {
-			el.style.transformOrigin = `${this._anchorX} ${this._anchorY}`;
-			el.style.transform = `scale(${scale})`;
-		} else {
-			el.style.transform = "";
-			el.style.transformOrigin = "";
-		}
-
-		// Compute origin offset based on rendered size
-		let originX = 0;
-		let originY = 0;
-		const rect = el.getBoundingClientRect();
-		// rect already includes scale, so use it directly
-		if (this._anchorX === "center") originX = -rect.width / 2;
-		else if (this._anchorX === "right") originX = -rect.width;
-		if (this._anchorY === "center") originY = -rect.height / 2;
-		else if (this._anchorY === "bottom") originY = -rect.height;
-
-		let finalX = screen.x + originX;
-		let finalY = screen.y + originY;
-
-		// Viewport clamping
-		if (this._clampToViewport) {
-			const maxX = window.innerWidth - rect.width - VIEWPORT_MARGIN;
-			const maxY = window.innerHeight - rect.height - VIEWPORT_MARGIN;
-			finalX = Math.max(VIEWPORT_MARGIN, Math.min(finalX, maxX));
-			finalY = Math.max(VIEWPORT_MARGIN, Math.min(finalY, maxY));
-		}
-
-		el.style.left = `${finalX}px`;
-		el.style.top = `${finalY}px`;
-
-		this._emit("reposition", { x: finalX, y: finalY });
+		const result = repositionCanvasPopup({
+			element: this.element,
+			anchor: this._anchor,
+			offset: this._offset,
+			anchorX: this._anchorX,
+			anchorY: this._anchorY,
+			sizeUnit: this._sizeUnit,
+			clampToViewport: this._clampToViewport,
+			lastScreenPos: this._lastScreenPos
+		});
+		this._lastScreenPos = result.lastScreenPos;
+		if (result.moved) this._emit("reposition", result.position);
 	}
 
 	// ── Event emitter ─────────────────────────────────────────────────────
@@ -313,8 +197,7 @@ export class CanvasPopup {
 	 * @returns {this}
 	 */
 	on(event, fn) {
-		if (!this._listeners.has(event)) this._listeners.set(event, new Set());
-		this._listeners.get(event).add(fn);
+		this._events.on(event, fn);
 		return this;
 	}
 
@@ -325,7 +208,7 @@ export class CanvasPopup {
 	 * @returns {this}
 	 */
 	off(event, fn) {
-		this._listeners.get(event)?.delete(fn);
+		this._events.off(event, fn);
 		return this;
 	}
 
@@ -343,79 +226,11 @@ export class CanvasPopup {
 	// ── Internal ──────────────────────────────────────────────────────────
 
 	/**
-	 * Normalize anchor input to a consistent internal shape.
-	 * @param {object} anchor
-	 * @returns {{ x?: number, y?: number, placeable?: PlaceableObject }}
-	 */
-	_resolveAnchor(anchor) {
-		if (!anchor) throw new Error("CanvasPopup: anchor is required");
-		if (anchor.placeable) return { placeable: anchor.placeable };
-		if (anchor.document) {
-			const obj = anchor.document.object;
-			if (obj) return { placeable: obj };
-			throw new Error("CanvasPopup: anchor.document has no rendered object on the canvas");
-		}
-		if (anchor.x != null && anchor.y != null) return { x: anchor.x, y: anchor.y };
-		throw new Error("CanvasPopup: anchor must be { x, y }, { placeable }, or { document }");
-	}
-
-	/**
-	 * Resolve the width option to canvas pixels.
-	 * @returns {number | null}
-	 */
-	_resolveWidth() {
-		if (this._width == null) return null;
-		if (this._width === "anchor") return this._getAnchorSize().width;
-		return resolveUnit(this._width, this._sizeUnit);
-	}
-
-	/**
-	 * Get the anchor placeable's canvas-pixel size.
-	 * Works across tiles, drawings, tokens, etc.
-	 * @returns {{ width: number, height: number }}
-	 */
-	_getAnchorSize() {
-		const p = this._anchor.placeable;
-		if (!p) return { width: 0, height: 0 };
-		const doc = p.document;
-		// Drawings use shape.width/height
-		if (doc?.shape?.width != null) return { width: doc.shape.width, height: doc.shape.height };
-		// Tiles use document.width/height directly (canvas pixels)
-		if (doc?.width != null) return { width: doc.width, height: doc.height };
-		// Tokens: width/height are in grid units
-		if (doc?.width != null) return { width: doc.width * (canvas.grid?.size ?? 100), height: doc.height * (canvas.grid?.size ?? 100) };
-		return { width: 0, height: 0 };
-	}
-
-	/**
-	 * Get the current canvas-space anchor point.
-	 * @returns {{ x: number, y: number } | null}
-	 */
-	_getAnchorCanvasPoint() {
-		if (this._anchor.placeable) {
-			const p = this._anchor.placeable;
-			// Use document position (more reliable during animations)
-			const doc = p.document;
-			if (doc) return { x: doc.x ?? p.x ?? 0, y: doc.y ?? p.y ?? 0 };
-			return { x: p.x ?? 0, y: p.y ?? 0 };
-		}
-		return { x: this._anchor.x, y: this._anchor.y };
-	}
-
-	/**
 	 * Emit a lifecycle event.
 	 * @param {string} event
 	 * @param  {...any} args
 	 */
 	_emit(event, ...args) {
-		const fns = this._listeners.get(event);
-		if (!fns) return;
-		for (const fn of fns) {
-			try {
-				fn(this, ...args);
-			} catch (err) {
-				console.error(`[CanvasPopup] Error in '${event}' listener:`, err);
-			}
-		}
+		this._events.emit(this, event, ...args);
 	}
 }

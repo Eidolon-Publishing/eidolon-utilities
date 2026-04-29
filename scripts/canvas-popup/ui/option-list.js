@@ -5,7 +5,10 @@
  * Returns { element, on, off, destroy }.
  */
 
+import { createLogger } from "../../common/observability/logger.js";
+
 const PREFIX = "canvas-popup-options";
+const logger = createLogger("canvas-popup.option-list");
 
 /**
  * Create an option list element with sections and selectable items.
@@ -72,7 +75,7 @@ export function createOptionList({ sections = [] } = {}) {
 			try {
 				fn(...args);
 			} catch (err) {
-				console.error(`[OptionList] Error in '${event}' listener:`, err);
+				logger.error("Option list listener failed.", err, { event });
 			}
 		}
 	}

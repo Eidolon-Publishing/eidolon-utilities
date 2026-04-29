@@ -6,6 +6,10 @@
  * 2. Tile conventions — declarative config for tile type indexing (Step 5)
  */
 
+import { createLogger } from "../../common/observability/logger.js";
+
+const logger = createLogger("criteria-engine.hooks-registry");
+
 // ── Hidden light providers ─────────────────────────────────────────────────
 
 const hiddenLightProviders = [];
@@ -39,7 +43,7 @@ export function getHiddenLightIds() {
 				}
 			}
 		} catch (error) {
-			console.warn("eidolon-utilities | Hidden light provider error:", error);
+			logger.warn("Hidden light provider failed.", { error });
 		}
 	}
 	return ids;

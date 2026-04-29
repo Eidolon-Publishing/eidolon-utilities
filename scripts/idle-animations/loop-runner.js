@@ -1,7 +1,9 @@
 import { getTweenType } from "../tween/core/registry.js";
+import { createLogger } from "../common/observability/logger.js";
 
 const MODULE_ID = "eidolon-utilities";
 const FLAG_KEY = "idle-animation";
+const logger = createLogger("idle-animations.loop-runner");
 
 /** @type {Map<string, { controller: AbortController, restore: () => void }>} */
 const activeLoops = new Map();
@@ -103,7 +105,7 @@ export function startLoop(tile, config) {
 	const type = config.type ?? "tile-prop";
 	const tweenDef = getTweenType(type);
 	if (!tweenDef) {
-		console.warn(`[${MODULE_ID}] idle-animation: unknown tween type "${type}"`);
+		logger.warn("Unknown tween type.", { type, tileId });
 		return;
 	}
 
@@ -151,7 +153,10 @@ export function startLoop(tile, config) {
 	} else {
 		const originalValue = foundry.utils.getProperty(doc._source, config.attribute);
 		if (typeof originalValue !== "number") {
-			console.warn(`[${MODULE_ID}] idle-animation: attribute "${config.attribute}" is not a number on tile ${tileId}`);
+			logger.warn("Configured attribute is not numeric on tile.", {
+				tileId,
+				attribute: config.attribute
+			});
 			return;
 		}
 		restore = () => {

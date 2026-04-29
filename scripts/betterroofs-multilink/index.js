@@ -9,55 +9,63 @@
  * fade when entering either building A or building B.
  */
 
-Hooks.on("init", () => {
-	const br = game.modules.get("betterroofs");
-	if (!br?.active) return;
+import { createHookRegistrationGuard } from "../common/foundry/hook-registration.js";
+import { createLogger } from "../common/observability/logger.js";
 
-	libWrapper.register(
-		"eidolon-utilities",
-		"CanvasOcclusionMask.prototype._identifyOccludedObjects",
-		function multiLinkOcclusion(wrapped, ...args) {
-			const occluded = wrapped(...args);
+const logger = createLogger("betterroofs-multilink");
+const hookRegistration = createHookRegistrationGuard("betterroofs-multilink", { logger });
 
-			const newlyOccluded = [];
-			for (const otile of canvas.tiles.placeables) {
-				const rawLinkId = otile.document.flags?.betterroofs?.occlusionLinkId;
-				if (!rawLinkId || !rawLinkId.includes(",")) continue;
-				if (occluded.has(otile.mesh)) continue;
-				if (
-					globalThis._betterRoofs?.isLevels &&
-					CONFIG.Levels.currentToken?.document?.elevation >= otile.document.elevation
-				)
-					continue;
+hookRegistration.run(() => {
+	Hooks.on("init", () => {
+		const br = game.modules.get("betterroofs");
+		if (!br?.active) return;
 
-				const linkIds = rawLinkId.split(",").map((s) => s.trim());
-				let found = false;
-				for (const tile of canvas.tiles.placeables) {
+		libWrapper.register(
+			"eidolon-utilities",
+			"CanvasOcclusionMask.prototype._identifyOccludedObjects",
+			function multiLinkOcclusion(wrapped, ...args) {
+				const occluded = wrapped(...args);
+
+				const newlyOccluded = [];
+				for (const otile of canvas.tiles.placeables) {
+					const rawLinkId = otile.document.flags?.betterroofs?.occlusionLinkId;
+					if (!rawLinkId || !rawLinkId.includes(",")) continue;
+					if (occluded.has(otile.mesh)) continue;
 					if (
 						globalThis._betterRoofs?.isLevels &&
-						CONFIG.Levels.currentToken?.document?.elevation >= tile.document.elevation
+						CONFIG.Levels.currentToken?.document?.elevation >= otile.document.elevation
 					)
 						continue;
-					if (!occluded.has(tile.mesh) || tile.id === otile.id) continue;
-					const occlusionLinkSource = tile.document.flags?.betterroofs?.occlusionLinkSource;
-					const tOcclusionLinkId = tile.document.flags?.betterroofs?.occlusionLinkId;
-					if (occlusionLinkSource && linkIds.includes(tOcclusionLinkId)) {
-						found = true;
-						break;
+
+					const linkIds = rawLinkId.split(",").map((s) => s.trim());
+					let found = false;
+					for (const tile of canvas.tiles.placeables) {
+						if (
+							globalThis._betterRoofs?.isLevels &&
+							CONFIG.Levels.currentToken?.document?.elevation >= tile.document.elevation
+						)
+							continue;
+						if (!occluded.has(tile.mesh) || tile.id === otile.id) continue;
+						const occlusionLinkSource = tile.document.flags?.betterroofs?.occlusionLinkSource;
+						const tOcclusionLinkId = tile.document.flags?.betterroofs?.occlusionLinkId;
+						if (occlusionLinkSource && linkIds.includes(tOcclusionLinkId)) {
+							found = true;
+							break;
+						}
+					}
+					if (found) {
+						occluded.add(otile.mesh);
+						newlyOccluded.push(otile);
 					}
 				}
-				if (found) {
-					occluded.add(otile.mesh);
-					newlyOccluded.push(otile);
+
+				for (const t of newlyOccluded) {
+					globalThis._betterRoofsHelpers?.hideTileThroughFog(t);
 				}
-			}
 
-			for (const t of newlyOccluded) {
-				globalThis._betterRoofsHelpers?.hideTileThroughFog(t);
-			}
-
-			return occluded;
-		},
-		"WRAPPER",
-	);
+				return occluded;
+			},
+			"WRAPPER",
+		);
+	});
 });

@@ -1,0 +1,66 @@
+<div class="cinematic-editor__swimlane-area">
+  <div class="cinematic-editor__lane-labels">
+    <div class="cinematic-editor__lane-label--ruler"></div>
+    <div class="cinematic-editor__lane-label">Main</div>
+    {{#each subLanes}}
+    <div class="cinematic-editor__lane-label cinematic-editor__lane-label--branch">{{label}}</div>
+    {{/each}}
+  </div>
+
+  <div class="cinematic-editor__swimlane-scroll">
+    <div class="cinematic-editor__swimlane" style="width: {{totalWidthPx}}px; height: {{swimlaneHeightPx}}px;">
+      <div class="cinematic-editor__time-ruler">
+        {{#each timeMarkers}}<span style="left: {{px}}px;">{{label}}</span>{{/each}}
+      </div>
+
+      <div class="cinematic-editor__lane cinematic-editor__lane--main">
+        {{#each mainBlocks}}
+        <div class="cinematic-editor__block cinematic-editor__block--{{type}} {{#if selected}}cinematic-editor__block--selected{{/if}} {{#if isMarker}}cinematic-editor__block--marker{{/if}} {{#if isGate}}cinematic-editor__block--gate{{/if}}"
+             style="left: {{leftPx}}px; width: {{widthPx}}px;"
+             data-action="select-block" data-entry-path="{{entryPath}}" draggable="true">
+          {{#if isGate}}<i class="fa-solid {{gateIcon}}"></i>{{else}}<span class="cinematic-editor__block-label">{{label}}</span>{{/if}}
+          {{#if hasTrailingArrow}}
+          <div class="cinematic-editor__sound-loop-arrow"></div>
+          {{/if}}
+        </div>
+        {{/each}}
+      </div>
+
+      {{#each subLanes}}
+      <div class="cinematic-editor__lane cinematic-editor__lane--branch">
+        {{#each blocks}}
+        <div class="cinematic-editor__block cinematic-editor__block--{{type}} {{#if selected}}cinematic-editor__block--selected{{/if}} {{#if isMarker}}cinematic-editor__block--marker{{/if}} {{#if isGate}}cinematic-editor__block--gate{{/if}}"
+             style="left: {{leftPx}}px; width: {{widthPx}}px;"
+             data-action="select-block" data-entry-path="{{entryPath}}">
+          {{#if isGate}}<i class="fa-solid {{gateIcon}}"></i>{{else}}<span class="cinematic-editor__block-label">{{label}}</span>{{/if}}
+          {{#if hasTrailingArrow}}
+          <div class="cinematic-editor__sound-loop-arrow"></div>
+          {{/if}}
+        </div>
+        {{/each}}
+      </div>
+      {{/each}}
+
+      <svg class="cinematic-editor__arcs" style="width: {{totalWidthPx}}px; height: {{swimlaneHeightPx}}px;">
+        {{#each signalArcs}}
+        <path d="{{pathD}}" class="cinematic-editor__arc" />
+        {{/each}}
+        {{#each fafConnectors}}
+        <line x1="{{x}}" y1="{{y1}}" x2="{{x}}" y2="{{y2}}" class="cinematic-editor__faf-connector" />
+        {{/each}}
+      </svg>
+
+      <div class="cinematic-editor__insert-points">
+        {{#each insertionPoints}}
+        <div class="cinematic-editor__insert-point {{#if isEnd}}cinematic-editor__insert-point--end{{else}}cinematic-editor__insert-point--main{{/if}}"
+             style="left: {{leftPx}}px; top: {{topPx}}px;"
+             data-action="show-insert-menu" data-insert-index="{{insertIndex}}" data-lane="{{lane}}">
+          <i class="fa-solid fa-plus"></i>
+        </div>
+        {{/each}}
+      </div>
+
+      <div class="cinematic-editor__playback-cursor" style="display:none;"></div>
+    </div>
+  </div>
+</div>

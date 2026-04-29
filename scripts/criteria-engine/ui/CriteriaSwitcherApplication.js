@@ -3,6 +3,15 @@ import { localize } from "../../time-triggers/core/utils.js";
 import { getSceneCriteria, getSceneCriteriaState } from "../../scene-criteria/core/storage.js";
 import { applyState } from "../core/state.js";
 import { MODULE_ID } from "../core/constants.js";
+import { bindCriteriaSwitcherEvents } from "./criteria-switcher-event-binder.js";
+import {
+  buildCriteriaSwitcherContext,
+  formatCriteriaSwitcherStateSummary
+} from "./criteria-switcher-view-model.js";
+import { updateCriteriaSwitcherStatus } from "./criteria-switcher-status-view.js";
+import { createLogger } from "../../common/observability/logger.js";
+
+const logger = createLogger("criteria-engine.switcher");
 
 export default class CriteriaSwitcherApplication extends HandlebarsApplicationMixin(ApplicationV2) {
   static APP_ID = `${MODULE_ID}-criteria-switcher`;
@@ -69,38 +78,11 @@ export default class CriteriaSwitcherApplication extends HandlebarsApplicationMi
   }
 
   async _prepareContext() {
-    const hasScene = Boolean(this.#scene);
-    const hasCriteria = hasScene && this.#criteria.length > 0;
-
-    return {
-      hasScene,
-      hasCriteria,
-      sceneName: this.#scene?.name ?? localize("EIDOLON.CriteriaSwitcher.NoScene", "No active scene"),
-      labels: {
-        subtitle: localize(
-          "EIDOLON.CriteriaSwitcher.Subtitle",
-          "Switch criteria live and immediately apply all mapped updates."
-        ),
-        empty: localize(
-          "EIDOLON.CriteriaSwitcher.Empty",
-          "No criteria found for this scene. Configure criteria first."
-        ),
-        reset: localize("EIDOLON.CriteriaSwitcher.Reset", "Reset Defaults"),
-        close: localize("EIDOLON.CriteriaSwitcher.Close", "Close"),
-        applying: localize("EIDOLON.CriteriaSwitcher.Applying", "Applying changes..."),
-        ready: localize("EIDOLON.CriteriaSwitcher.Ready", "Ready")
-      },
-      criteria: this.#criteria.map((criterion) => ({
-        key: criterion.key,
-        label: criterion.label || criterion.key,
-        values: criterion.values.map((value) => ({
-          value,
-          selected: this.#state?.[criterion.key] === value
-        })),
-        defaultValue: criterion.default
-      })),
-      stateSummary: this.#formatStateSummary()
-    };
+    return buildCriteriaSwitcherContext({
+      scene: this.#scene,
+      criteria: this.#criteria,
+      state: this.#state
+    });
   }
 
   _onRender(context, options) {
@@ -124,32 +106,20 @@ export default class CriteriaSwitcherApplication extends HandlebarsApplicationMi
   }
 
   #bindEvents() {
-    const root = this.element;
-    if (!(root instanceof HTMLElement)) return;
-
-    root.querySelectorAll("[data-criteria-key]").forEach((selectElement) => {
-      selectElement.addEventListener("change", (event) => {
-        const select = event.currentTarget;
-        if (!(select instanceof HTMLSelectElement)) return;
-
-        const key = select.dataset.criteriaKey;
-        if (!key) return;
-
+    bindCriteriaSwitcherEvents(this.element, {
+      onCriteriaChange: (key, value) => {
         this.#state = {
           ...this.#state,
-          [key]: select.value
+          [key]: value
         };
-
-        this.#queuePartialState({ [key]: select.value });
-      });
-    });
-
-    root.querySelector("[data-action='reset-defaults']")?.addEventListener("click", () => {
-      void this.#resetToDefaults();
-    });
-
-    root.querySelector("[data-action='close-switcher']")?.addEventListener("click", () => {
-      void this.close();
+        this.#queuePartialState({ [key]: value });
+      },
+      onResetDefaults: () => {
+        void this.#resetToDefaults();
+      },
+      onClose: () => {
+        void this.close();
+      }
     });
   }
 
@@ -178,7 +148,9 @@ export default class CriteriaSwitcherApplication extends HandlebarsApplicationMi
       this.#setStatus("ready");
       this.render({ force: true });
     } catch (error) {
-      console.error(`${MODULE_ID} | Failed to apply criteria state`, error);
+      logger.error("Failed to apply criteria state.", error, {
+        sceneId: this.#scene?.id ?? null
+      });
       ui.notifications?.error?.(
         localize(
           "EIDOLON.CriteriaSwitcher.ApplyError",
@@ -240,31 +212,14 @@ export default class CriteriaSwitcherApplication extends HandlebarsApplicationMi
   }
 
   #setStatus(mode, detail = "") {
-    const root = this.element;
-    if (!(root instanceof HTMLElement)) return;
-
-    const node = root.querySelector("[data-role='status']");
-    if (!(node instanceof HTMLElement)) return;
-
-    node.dataset.mode = mode;
-
-    switch (mode) {
-      case "applying":
-        node.textContent = localize("EIDOLON.CriteriaSwitcher.Applying", "Applying changes...");
-        break;
-      case "error":
-        node.textContent = `${localize("EIDOLON.CriteriaSwitcher.Error", "Error")}: ${detail}`;
-        break;
-      case "ready":
-      default:
-        node.textContent = `${localize("EIDOLON.CriteriaSwitcher.Ready", "Ready")}: ${this.#formatStateSummary()}`;
-        break;
-    }
+    updateCriteriaSwitcherStatus(this.element, {
+      mode,
+      detail,
+      summary: this.#formatStateSummary()
+    });
   }
 
   #formatStateSummary() {
-    if (!this.#criteria.length) return "-";
-
-    return `[${this.#criteria.map((criterion) => this.#state?.[criterion.key] ?? criterion.default).join(" | ")}]`;
+    return formatCriteriaSwitcherStateSummary(this.#criteria, this.#state);
   }
 }

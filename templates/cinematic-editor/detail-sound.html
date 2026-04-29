@@ -1,0 +1,43 @@
+{{#if detail.isSound}}
+<div class="cinematic-editor__entry-config cinematic-editor__entry-config--sound">
+  <label class="cinematic-editor__config-item">
+    <span>File</span>
+    <div class="cinematic-editor__target-group">
+      <input type="text" data-action="change-sound-src" value="{{detail.soundSrc}}" placeholder="audio/path.ogg" />
+      <button type="button" class="cinematic-editor__btn--icon" data-action="pick-sound-src" title="Browse">
+        <i class="fa-solid fa-folder-open"></i>
+      </button>
+    </div>
+  </label>
+  <label class="cinematic-editor__config-item">
+    <span>ID</span>
+    <input type="text" data-action="change-sound-id" value="{{detail.soundId}}" placeholder="(auto)" style="width:80px" />
+  </label>
+  <label class="cinematic-editor__config-item">
+    <span>Volume</span>
+    <input type="range" data-action="change-sound-volume" value="{{detail.soundVolume}}" min="0" max="1" step="0.05" style="width:80px" />
+    <span style="font-size:0.75rem;width:30px">{{detail.soundVolume}}</span>
+  </label>
+  <label class="cinematic-editor__config-item">
+    <span>Loop</span>
+    <input type="checkbox" data-action="change-sound-loop" {{#if detail.soundLoop}}checked{{/if}} />
+  </label>
+  <label class="cinematic-editor__config-item">
+    <span>Fade In</span>
+    <input type="number" data-action="change-sound-fadein" value="{{detail.soundFadeIn}}" placeholder="ms" min="0" step="100" style="width:70px" />
+  </label>
+  <label class="cinematic-editor__config-item">
+    <span>Fade Out</span>
+    <input type="number" data-action="change-sound-fadeout" value="{{detail.soundFadeOut}}" placeholder="ms" min="0" step="100" style="width:70px" />
+  </label>
+  <label class="cinematic-editor__config-item">
+    <span>Duration</span>
+    <input type="number" data-action="change-sound-duration" value="{{detail.soundDuration}}" placeholder="ms" min="0" step="100" style="width:90px" />
+    {{#if detail.soundModeForever}}<span style="font-size:0.7rem;opacity:0.6;font-style:italic">loops forever</span>{{/if}}
+  </label>
+  <label class="cinematic-editor__config-item">
+    <span>Fire & Forget</span>
+    <input type="checkbox" data-action="change-sound-fireandforget" {{#if detail.soundFireAndForget}}checked{{/if}} />
+  </label>
+</div>
+{{/if}}

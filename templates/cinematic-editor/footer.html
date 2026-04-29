@@ -1,0 +1,25 @@
+<footer class="cinematic-editor__footer">
+  <div class="cinematic-editor__footer-config">
+    <label class="cinematic-editor__config-item">
+      <span>Trigger</span>
+      <select data-action="change-trigger">
+        {{#each triggerOptions}}
+        <option value="{{value}}" {{#if selected}}selected{{/if}}>{{label}}</option>
+        {{/each}}
+      </select>
+    </label>
+    <label class="cinematic-editor__config-item">
+      <span>Track Seen</span>
+      <input type="checkbox" data-action="change-tracking" {{#if tracking}}checked{{/if}} />
+    </label>
+    <label class="cinematic-editor__config-item">
+      <span>Synced</span>
+      <input type="checkbox" data-action="change-synchronized" {{#if synchronized}}checked{{/if}} />
+    </label>
+  </div>
+  <div class="cinematic-editor__footer-stats">
+    {{#if dirty}}<span class="cinematic-editor__footer-dirty">Unsaved</span>{{/if}}
+    <span>{{entryCount}} entries</span>
+    <span>{{totalDuration}}ms</span>
+  </div>
+</footer>

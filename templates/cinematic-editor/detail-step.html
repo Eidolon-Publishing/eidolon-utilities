@@ -1,0 +1,141 @@
+{{#if detail.isStep}}
+<div class="cinematic-editor__state-row">
+  <span class="cinematic-editor__state-label" title="Property snapshots applied to targets before tweens start">Before:</span>
+  <span class="cinematic-editor__state-summary">{{detail.beforeSummary}}</span>
+  <button type="button" class="cinematic-editor__btn cinematic-editor__btn--small"
+          data-action="edit-before" title="Edit target property overrides (JSON)">Edit Overrides</button>
+</div>
+
+<div class="cinematic-editor__tweens">
+  {{#each detail.tweens}}
+  <div class="cinematic-editor__tween-card {{#if isExpanded}}cinematic-editor__tween-card--expanded{{/if}}"
+       data-tween-index="{{tweenIndex}}">
+    <div class="cinematic-editor__tween-card-summary" data-action="toggle-tween-card" data-tween-index="{{tweenIndex}}">
+      <span class="cinematic-editor__tween-card-type">{{typeLabel}}</span>
+      <span class="cinematic-editor__tween-card-info">{{#if formIsCamera}}x:{{camX}} y:{{camY}} s:{{camScale}}{{else if formIsLightColor}}{{target}} · {{toColor}} · {{toAlpha}}{{else if formIsLightState}}{{target}} · {{#if enabled}}on{{else}}off{{/if}}{{else}}{{target}} · {{attribute}} · {{value}}{{/if}}</span>
+      {{#if easing}}<span class="cinematic-editor__tween-card-easing">{{easing}}</span>{{/if}}
+      <button type="button" class="cinematic-editor__tween-card-toggle"><i class="fa-solid fa-chevron-down"></i></button>
+      <button type="button" class="cinematic-editor__btn--icon cinematic-editor__btn--danger"
+              data-action="delete-tween" data-tween-index="{{tweenIndex}}"
+              style="width:22px;height:22px;font-size:0.72rem"><i class="fa-solid fa-trash"></i></button>
+    </div>
+    {{#if isExpanded}}
+    <div class="cinematic-editor__tween-card-body" data-tween-index="{{tweenIndex}}">
+      <div class="cinematic-editor__tween-field">
+        <label>Type</label>
+        <select data-field="type">
+          {{#each typeOptions}}<option value="{{value}}" {{#if selected}}selected{{/if}}>{{label}}</option>{{/each}}
+        </select>
+      </div>
+
+      {{#if formIsProp}}
+      <div class="cinematic-editor__tween-field">
+        <label>Target</label>
+        <div class="cinematic-editor__tween-target-group">
+          <input type="text" data-field="target" value="{{target}}" placeholder="(none)" readonly />
+          <button type="button" data-action="pick-target" data-tween-index="{{tweenIndex}}"
+                  title="Pick target"><i class="fa-solid fa-crosshairs"></i></button>
+        </div>
+      </div>
+      <div class="cinematic-editor__tween-field-row">
+        <div class="cinematic-editor__tween-field">
+          <label>Attribute</label>
+          <input type="text" data-field="attribute" value="{{attribute}}" placeholder="{{attributePlaceholder}}" />
+        </div>
+        <div class="cinematic-editor__tween-field">
+          <label>Value</label>
+          <input type="text" data-field="value" value="{{value}}" />
+        </div>
+      </div>
+
+      {{else if formIsParticles}}
+      <div class="cinematic-editor__tween-field-row">
+        <div class="cinematic-editor__tween-field">
+          <label>Attribute</label>
+          <input type="text" data-field="attribute" value="{{attribute}}" placeholder="{{attributePlaceholder}}" />
+        </div>
+        <div class="cinematic-editor__tween-field">
+          <label>Value</label>
+          <input type="text" data-field="value" value="{{value}}" />
+        </div>
+      </div>
+
+      {{else if formIsCamera}}
+      <div class="cinematic-editor__tween-field-row">
+        <div class="cinematic-editor__tween-field">
+          <label>X</label>
+          <input type="number" data-field="x" value="{{camX}}" step="1" />
+        </div>
+        <div class="cinematic-editor__tween-field">
+          <label>Y</label>
+          <input type="number" data-field="y" value="{{camY}}" step="1" />
+        </div>
+        <div class="cinematic-editor__tween-field">
+          <label>Scale</label>
+          <input type="number" data-field="scale" value="{{camScale}}" min="0.1" step="0.1" />
+        </div>
+      </div>
+
+      {{else if formIsLightColor}}
+      <div class="cinematic-editor__tween-field">
+        <label>Target</label>
+        <div class="cinematic-editor__tween-target-group">
+          <input type="text" data-field="target" value="{{target}}" placeholder="(none)" readonly />
+          <button type="button" data-action="pick-target" data-tween-index="{{tweenIndex}}"
+                  title="Pick target"><i class="fa-solid fa-crosshairs"></i></button>
+        </div>
+      </div>
+      <div class="cinematic-editor__tween-field-row">
+        <div class="cinematic-editor__tween-field">
+          <label>Color</label>
+          <input type="color" data-field="toColor" value="{{toColor}}" />
+        </div>
+        <div class="cinematic-editor__tween-field">
+          <label>Alpha</label>
+          <input type="number" data-field="toAlpha" value="{{toAlpha}}" min="0" max="1" step="0.05" placeholder="(unchanged)" />
+        </div>
+        <div class="cinematic-editor__tween-field">
+          <label>Mode</label>
+          <select data-field="mode">
+            <option value="oklch" {{#if colorModeIsOklch}}selected{{/if}}>OKLCH</option>
+            <option value="hsl" {{#if colorModeIsHsl}}selected{{/if}}>HSL</option>
+            <option value="rgb" {{#if colorModeIsRgb}}selected{{/if}}>RGB</option>
+          </select>
+        </div>
+      </div>
+
+      {{else if formIsLightState}}
+      <div class="cinematic-editor__tween-field">
+        <label>Target</label>
+        <div class="cinematic-editor__tween-target-group">
+          <input type="text" data-field="target" value="{{target}}" placeholder="(none)" readonly />
+          <button type="button" data-action="pick-target" data-tween-index="{{tweenIndex}}"
+                  title="Pick target"><i class="fa-solid fa-crosshairs"></i></button>
+        </div>
+      </div>
+      <label class="cinematic-editor__config-item" style="margin-top:0.25rem">
+        <input type="checkbox" data-field="enabled" {{#if enabled}}checked{{/if}} />
+        <span>Enabled</span>
+      </label>
+      {{/if}}
+
+      <div class="cinematic-editor__tween-field">
+        <label>Easing</label>
+        <select data-field="easing">
+          {{#each easingOptions}}<option value="{{value}}" {{#if selected}}selected{{/if}}>{{label}}</option>{{/each}}
+        </select>
+      </div>
+    </div>
+    {{/if}}
+  </div>
+  {{/each}}
+  <button type="button" class="cinematic-editor__btn cinematic-editor__btn--small" data-action="add-tween">+ Add Effect</button>
+</div>
+
+<div class="cinematic-editor__state-row">
+  <span class="cinematic-editor__state-label" title="Property snapshots applied to targets after tweens complete">After:</span>
+  <span class="cinematic-editor__state-summary">{{detail.afterSummary}}</span>
+  <button type="button" class="cinematic-editor__btn cinematic-editor__btn--small"
+          data-action="edit-after" title="Edit target property overrides (JSON)">Edit Overrides</button>
+</div>
+{{/if}}

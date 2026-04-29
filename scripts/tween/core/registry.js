@@ -1,4 +1,7 @@
+import { createLogger } from "../../common/observability/logger.js";
+
 const tweenTypes = new Map();
+const logger = createLogger("tween.registry");
 
 /**
  * Register a tween type with its executor and optional validator.
@@ -9,7 +12,7 @@ const tweenTypes = new Map();
  */
 export function registerTweenType({ type, execute, validate }) {
 	if (tweenTypes.has(type)) {
-		console.warn(`[tween-registry] Type "${type}" already registered, overwriting.`);
+		logger.warn("Tween type already registered; overwriting.", { type });
 	}
 	tweenTypes.set(type, { type, execute, validate: validate ?? (() => {}) });
 }

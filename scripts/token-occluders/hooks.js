@@ -10,9 +10,12 @@ import {
 	setTokenOccluderDebug,
 } from "./core/runtime.js";
 import { renderTokenOccluderWallConfig } from "./ui/wall-config.js";
+import { createHookRegistrationGuard } from "../common/foundry/hook-registration.js";
+import { createLogger } from "../common/observability/logger.js";
 
 const MODULE_ID = "eidolon-utilities";
-let tokenOccluderHooksRegistered = false;
+const logger = createLogger("token-occluders");
+const hookRegistration = createHookRegistrationGuard("token-occluders", { logger });
 
 function onCanvasReady() {
 	patchTokenVisibilityGetter();
@@ -46,23 +49,22 @@ function registerApi() {
 }
 
 export function registerTokenOccluderHooks() {
-	if (tokenOccluderHooksRegistered) return;
-	tokenOccluderHooksRegistered = true;
+	return hookRegistration.run(() => {
+		Hooks.on("canvasReady", onCanvasReady);
+		Hooks.on("renderWallConfig", onRenderWallConfig);
+		Hooks.on("createWall", (wallDoc) => onWallMutation(wallDoc));
+		Hooks.on("deleteWall", (wallDoc) => onWallMutation(wallDoc));
+		Hooks.on("updateWall", onWallMutation);
+		Hooks.once("ready", () => {
+			patchTokenVisibilityGetter();
+			registerApi();
+		});
 
-	Hooks.on("canvasReady", onCanvasReady);
-	Hooks.on("renderWallConfig", onRenderWallConfig);
-	Hooks.on("createWall", (wallDoc) => onWallMutation(wallDoc));
-	Hooks.on("deleteWall", (wallDoc) => onWallMutation(wallDoc));
-	Hooks.on("updateWall", onWallMutation);
-	Hooks.once("ready", () => {
-		patchTokenVisibilityGetter();
-		registerApi();
+		if (game.ready) {
+			patchTokenVisibilityGetter();
+			registerApi();
+		}
 	});
-
-	if (game.ready) {
-		patchTokenVisibilityGetter();
-		registerApi();
-	}
 }
 
 function resolveToken(tokenRef) {

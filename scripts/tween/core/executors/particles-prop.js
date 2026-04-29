@@ -1,5 +1,8 @@
 import { registerTweenType } from "../registry.js";
 import { resolveEasing } from "../easing.js";
+import { createLogger } from "../../../common/observability/logger.js";
+
+const logger = createLogger("tween.executor.particles-prop");
 
 /**
  * Validate particles-prop tween parameters.
@@ -44,13 +47,16 @@ async function execute(params, opts = {}) {
 
 	const target = canvas.particleeffects;
 	if (!target) {
-		console.warn("particles-prop tween: canvas.particleeffects not available.");
+		logger.warn("canvas.particleeffects not available.");
 		return false;
 	}
 
 	const sourceValue = target[attribute];
 	if (typeof sourceValue !== "number") {
-		console.warn(`particles-prop tween: current value of '${attribute}' is not a number (got ${typeof sourceValue}). Skipping.`);
+		logger.warn("Current particle property value is not numeric; skipping.", {
+			attribute,
+			sourceType: typeof sourceValue
+		});
 		return false;
 	}
 

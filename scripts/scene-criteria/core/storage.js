@@ -6,8 +6,10 @@ import {
   MODULE_ID
 } from "./constants.js";
 import { duplicateData, localize } from "../../time-triggers/core/utils.js";
+import { createLogger } from "../../common/observability/logger.js";
 
 const DEFAULT_CRITERION_VALUE = "Standard";
+const logger = createLogger("scene-criteria.storage");
 
 export function getSceneCriteria(scene) {
   const stored = scene?.getFlag?.(MODULE_ID, FLAG_SCENE_CRITERIA);
@@ -187,7 +189,7 @@ export function generateCriterionId() {
 }
 
 export function notifyPersistError(error) {
-  console.error(`${MODULE_ID} | Failed to persist scene criteria`, error);
+  logger.error("Failed to persist scene criteria.", error);
   ui.notifications?.error?.(
     localize(
       "EIDOLON.SceneCriteria.PersistError",

@@ -1,7 +1,7 @@
 // ── Dialog wrappers for the cinematic editor ─────────────────────────────────
 
 import { escapeHtml } from "../../time-triggers/core/utils.js";
-import { CinematicState } from "./cinematic-state.js";
+import { CinematicState } from "../model/cinematic-state.js";
 import { parseEntryPath, getEntryAtPath } from "./detail-builder.js";
 
 /**

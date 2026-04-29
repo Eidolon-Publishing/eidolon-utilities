@@ -5,8 +5,11 @@
  * Third-party modules can register additional behaviors via the public API.
  */
 
+import { createLogger } from "../../common/observability/logger.js";
+
 /** @type {Map<string, BehaviorDefinition>} */
 const registry = new Map();
+const logger = createLogger("door-links.behavior-registry");
 
 /**
  * @typedef {object} BehaviorDefinition
@@ -25,7 +28,7 @@ const registry = new Map();
  */
 export function registerBehavior(name, definition) {
 	if (registry.has(name)) {
-		console.warn(`[eidolon-utilities] Door-link behavior "${name}" is already registered. Overwriting.`);
+		logger.warn("Door-link behavior already registered; overwriting.", { name });
 	}
 	registry.set(name, definition);
 }

@@ -66,6 +66,7 @@ function autoRebuild() {
       },
       rollupOptions: {
         output: {
+          inlineDynamicImports: true,
           assetFileNames: (assetInfo) => {
             if (assetInfo.name?.endsWith(".css")) return "eidolon-utilities.css";
             return assetInfo.name || "[name][extname]";
@@ -144,49 +145,55 @@ function autoRebuild() {
   };
 }
 
-export default defineConfig({
-  base: MODULE_PATH + "/",
+export default defineConfig(({ command }) => {
+  const useDevServerPlugins =
+    command === "serve" && !process.env.VITEST && !process.env.VITEST_WORKER_ID;
 
-  plugins: [serveTemplatesRaw(), autoRebuild()],
+  return {
+    base: MODULE_PATH + "/",
 
-  server: {
-    port: Number(DEV_SERVER_PORT),
-    strictPort: true,
-    open: false,
-    proxy: {
-      "/socket.io": {
-        target: `ws://localhost:${FOUNDRY_PORT}`,
-        ws: true
-      },
-      [`^(?!${MODULE_PATH})`]: {
-        target: `http://localhost:${FOUNDRY_PORT}`,
-        changeOrigin: true
+    plugins: useDevServerPlugins ? [serveTemplatesRaw(), autoRebuild()] : [],
+
+    server: {
+      port: Number(DEV_SERVER_PORT),
+      strictPort: true,
+      open: false,
+      proxy: {
+        "/socket.io": {
+          target: `ws://localhost:${FOUNDRY_PORT}`,
+          ws: true
+        },
+        [`^(?!${MODULE_PATH})`]: {
+          target: `http://localhost:${FOUNDRY_PORT}`,
+          changeOrigin: true
+        }
       }
-    }
-  },
-
-  esbuild: {
-    keepNames: true
-  },
-
-  build: {
-    outDir: "dist",
-    emptyOutDir: true,
-    sourcemap: true,
-    lib: {
-      entry: "src/eidolon-utilities.entry.js",
-      formats: ["es"],
-      fileName: () => "eidolon-utilities.js"
     },
-    rollupOptions: {
-      output: {
-        assetFileNames: (assetInfo) => {
-          if (assetInfo.name?.endsWith(".css")) {
-            return "eidolon-utilities.css";
+
+    esbuild: {
+      keepNames: true
+    },
+
+    build: {
+      outDir: "dist",
+      emptyOutDir: true,
+      sourcemap: true,
+      lib: {
+        entry: "src/eidolon-utilities.entry.js",
+        formats: ["es"],
+        fileName: () => "eidolon-utilities.js"
+      },
+      rollupOptions: {
+        output: {
+          inlineDynamicImports: true,
+          assetFileNames: (assetInfo) => {
+            if (assetInfo.name?.endsWith(".css")) {
+              return "eidolon-utilities.css";
+            }
+            return assetInfo.name || "[name][extname]";
           }
-          return assetInfo.name || "[name][extname]";
         }
       }
     }
-  }
+  };
 });

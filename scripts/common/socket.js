@@ -1,7 +1,9 @@
 import { MODULE_ID } from "../time-triggers/core/constants.js";
+import { createLogger } from "./observability/logger.js";
 
 const handlers = new Map();
 let initialized = false;
+const logger = createLogger("socket");
 
 /**
  * Register a handler for a socket message type.
@@ -10,7 +12,7 @@ let initialized = false;
  */
 export function registerSocketHandler(type, handler) {
 	if (handlers.has(type)) {
-		console.warn(`[${MODULE_ID}] Socket handler for type "${type}" already registered, overwriting.`);
+		logger.warn("Socket handler already registered; overwriting.", { type });
 	}
 	handlers.set(type, handler);
 }
@@ -22,7 +24,7 @@ export function registerSocketHandler(type, handler) {
  */
 export function emitSocket(type, payload) {
 	if (!initialized) {
-		console.error(`[${MODULE_ID}] Socket not initialized. Call initializeSocket() first.`);
+		logger.error("Socket not initialized. Call initializeSocket() first.", { type });
 		return;
 	}
 	game.socket.emit(`module.${MODULE_ID}`, { type, payload });
@@ -40,10 +42,10 @@ export function initializeSocket() {
 		if (handler) {
 			handler(payload);
 		} else {
-			console.warn(`[${MODULE_ID}] No socket handler for type "${type}"`);
+			logger.warn("No socket handler for message type.", { type });
 		}
 	});
 
 	initialized = true;
-	console.log(`[${MODULE_ID}] Socket initialized on channel module.${MODULE_ID}`);
+	logger.info("Socket initialized.", { channel: `module.${MODULE_ID}` });
 }

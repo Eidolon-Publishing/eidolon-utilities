@@ -1,7 +1,9 @@
-import { MODULE_ID } from "../../time-triggers/core/constants.js";
 import { emitSocket } from "../../common/socket.js";
+import { createLogger } from "../../common/observability/logger.js";
 import { SOCKET_TYPE_TWEEN } from "./constants.js";
 import { getTweenType, listTweenTypes } from "./registry.js";
+
+const logger = createLogger("tween.dispatcher");
 
 /**
  * Dispatch a tween: validate, broadcast to other clients, and execute locally.
@@ -54,7 +56,7 @@ export function handleTweenSocketMessage(message) {
 
 	const tweenDef = getTweenType(type);
 	if (!tweenDef) {
-		console.warn(`[${MODULE_ID}] Received unknown tween type over socket: "${type}"`);
+		logger.warn("Received unknown tween type over socket.", { type });
 		return;
 	}
 

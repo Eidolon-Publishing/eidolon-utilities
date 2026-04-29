@@ -16,8 +16,12 @@ import { getDoorLinks, setDoorLinks, removeWallFromAllLinks } from "./core/flag-
 import { onDoorStateChange } from "./core/door-controller.js";
 import { renderDoorLinksTab } from "./ui/wall-config-tab.js";
 import { clearWallHighlights } from "./ui/wall-highlight.js";
+import { createHookRegistrationGuard } from "../common/foundry/hook-registration.js";
+import { createLogger } from "../common/observability/logger.js";
 
 const MODULE_ID = "eidolon-utilities";
+const logger = createLogger("door-links");
+const hookRegistration = createHookRegistrationGuard("door-links", { logger });
 
 // ── Hook handlers ────────────────────────────────────────────────────────
 
@@ -170,26 +174,28 @@ function onCanvasReady() {
 // ── Registration ─────────────────────────────────────────────────────────
 
 export function registerDoorLinksHooks() {
-	Hooks.on("updateWall", onUpdateWall);
-	Hooks.on("deleteWall", onDeleteWall);
-	Hooks.on("renderWallConfig", onRenderWallConfig);
-	Hooks.on("createScene", onCreateScene);
-	Hooks.on("canvasReady", onCanvasReady);
+	return hookRegistration.run(() => {
+		Hooks.on("updateWall", onUpdateWall);
+		Hooks.on("deleteWall", onDeleteWall);
+		Hooks.on("renderWallConfig", onRenderWallConfig);
+		Hooks.on("createScene", onCreateScene);
+		Hooks.on("canvasReady", onCanvasReady);
 
-	// Register the public API
-	Hooks.once("ready", () => {
-		const mod = game.modules.get(MODULE_ID);
-		if (!mod.api) mod.api = {};
+		// Register the public API
+		Hooks.once("ready", () => {
+			const mod = game.modules.get(MODULE_ID);
+			if (!mod.api) mod.api = {};
 
-		mod.api.doorLinks = {
-			registerBehavior,
-			getBehavior,
-			getAllBehaviors,
-			getDoorLinks,
-			setDoorLinks,
-			triggerDoor: onDoorStateChange,
-		};
+			mod.api.doorLinks = {
+				registerBehavior,
+				getBehavior,
+				getAllBehaviors,
+				getDoorLinks,
+				setDoorLinks,
+				triggerDoor: onDoorStateChange,
+			};
 
-		console.log(`[${MODULE_ID}] Door Links API registered.`);
+			logger.info("API registered.");
+		});
 	});
 }

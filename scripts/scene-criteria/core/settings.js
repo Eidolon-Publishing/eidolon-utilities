@@ -3,15 +3,17 @@ import {
   SETTING_ENABLE_CRITERIA_SURFACES
 } from "./constants.js";
 import { localize } from "../../time-triggers/core/utils.js";
+import { createLogger } from "../../common/observability/logger.js";
 
 let settingsRegistered = false;
+const logger = createLogger("scene-criteria.settings");
 
 export function registerSceneCriteriaSettings() {
   if (settingsRegistered) return;
   settingsRegistered = true;
 
   if (!game?.settings?.register) {
-    console.warn(`${MODULE_ID} | game.settings.register unavailable; scene criteria setting skipped.`);
+    logger.warn("game.settings.register unavailable; scene criteria setting skipped.");
     return;
   }
 
@@ -38,7 +40,7 @@ export function getCriteriaSurfacesEnabled() {
       return Boolean(game.settings.get(MODULE_ID, SETTING_ENABLE_CRITERIA_SURFACES));
     }
   } catch (error) {
-    console.error(`${MODULE_ID} | Failed to read criteria surfaces setting`, error);
+    logger.error("Failed to read criteria surfaces setting.", error);
   }
   return true;
 }

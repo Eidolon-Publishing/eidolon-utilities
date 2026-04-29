@@ -7,11 +7,6 @@ import { indexScene } from "../conventions/bracket-indexer.js";
 import { getSceneCriteria, setSceneCriteria } from "../../scene-criteria/core/storage.js";
 import { SCHEMA_VERSION } from "./constants.js";
 import {
-	closeCriteriaSwitcher,
-	openCriteriaSwitcher,
-	toggleCriteriaSwitcher
-} from "../ui/switcher-service.js";
-import {
 	registerTileConvention,
 	unregisterTileConvention,
 	getTileConventions,
@@ -40,10 +35,6 @@ export const api = {
 	updateTiles,
 	updatePlaceables,
 	indexScene,
-
-	openCriteriaSwitcher,
-	closeCriteriaSwitcher,
-	toggleCriteriaSwitcher,
 
 	findBestMatch,
 	findFileIndex,

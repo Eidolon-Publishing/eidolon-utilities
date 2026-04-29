@@ -13,14 +13,16 @@ import { removeBidirectionalLink } from "../core/sync.js";
 import AddLinkApplication from "./AddLinkApplication.js";
 import EditLinkApplication from "./EditLinkApplication.js";
 import RemoveLinkApplication from "./RemoveLinkApplication.js";
+import { createLogger } from "../../common/observability/logger.js";
 
 const MODULE_ID = "eidolon-utilities";
 const TEMPLATE = `modules/${MODULE_ID}/templates/scene-links-tab.html`;
 
+const sceneLinksLogger = createLogger("scene-links.config-tab");
 const logger = {
-	log: (...args) => console.debug?.(`${MODULE_ID} | SceneLinks`, ...args),
-	group: (...args) => console.groupCollapsed?.(`${MODULE_ID} | SceneLinks`, ...args),
-	groupEnd: () => console.groupEnd?.(),
+	log: sceneLinksLogger.debug.bind(sceneLinksLogger),
+	group: sceneLinksLogger.debug.bind(sceneLinksLogger),
+	groupEnd: () => {},
 };
 
 const addLinkFactory = createApplicationFactory(AddLinkApplication);
