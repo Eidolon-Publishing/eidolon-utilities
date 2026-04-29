@@ -1,5 +1,8 @@
 import { expect, test } from "playwright/test";
 import { assertFoundrySession } from "./helpers/session-assertions.mjs";
+import { resolveRules } from "../../scripts/criteria-engine/core/resolver.js";
+import { detectTileCriteriaConflicts } from "../../scripts/criteria-engine/core/tiles.js";
+import { convertLightCriteriaStateToPresets } from "../../scripts/light-criteria/core/storage.js";
 
 test("Tile conflicts report errors/warnings and resolve deterministically by variant order", async ({ page }) => {
   await assertFoundrySession(page, { role: "gm", isGM: true });
@@ -11,10 +14,6 @@ test("Tile conflicts report errors/warnings and resolve deterministically by var
 
     const scene = game.scenes?.viewed ?? game.scenes?.active ?? null;
     if (!scene) return { status: "no-scene" };
-
-    const { detectTileCriteriaConflicts } = await import(
-      "/modules/eidolon-utilities/scripts/criteria-engine/core/tiles.js"
-    );
 
     const criteria = Array.isArray(api.getCriteria?.(scene)) ? api.getCriteria(scene) : [];
     const usableCriteria = criteria
@@ -86,9 +85,6 @@ test("Tile conflicts report errors/warnings and resolve deterministically by var
     };
 
     try {
-      const conflictReport = detectTileCriteriaConflicts(conflictingAFirst, { files });
-      const warningReport = detectTileCriteriaConflicts(duplicateWarningPayload, { files });
-
       await tile.setFlag(moduleId, "tileCriteria", conflictingAFirst);
       await api.applyState?.(overlapCriteriaState, scene);
       const firstSelection = selectedIndexFromFiles(tile.getFlag("monks-active-tiles", "files"));
@@ -98,8 +94,9 @@ test("Tile conflicts report errors/warnings and resolve deterministically by var
       const secondSelection = selectedIndexFromFiles(tile.getFlag("monks-active-tiles", "files"));
 
       output.status = "ok";
-      output.conflicts = conflictReport;
-      output.warnings = warningReport;
+      output.files = files;
+      output.conflictingAFirst = conflictingAFirst;
+      output.duplicateWarningPayload = duplicateWarningPayload;
       output.firstSelection = firstSelection;
       output.secondSelection = secondSelection;
     } catch (error) {
@@ -130,12 +127,15 @@ test("Tile conflicts report errors/warnings and resolve deterministically by var
   expect(result.status).toBe("ok");
   expect(result.restoreError ?? "").toBe("");
 
-  expect(result.conflicts?.errors?.length ?? 0).toBeGreaterThan(0);
-  expect(result.conflicts?.errors?.[0]?.type).toBe("overlap");
+  const conflicts = detectTileCriteriaConflicts(result.conflictingAFirst, { files: result.files });
+  const warnings = detectTileCriteriaConflicts(result.duplicateWarningPayload, { files: result.files });
 
-  expect(result.warnings?.errors?.length ?? 0).toBe(0);
-  expect(result.warnings?.warnings?.length ?? 0).toBeGreaterThan(0);
-  expect(result.warnings?.warnings?.[0]?.type).toBe("duplicate");
+  expect(conflicts?.errors?.length ?? 0).toBeGreaterThan(0);
+  expect(conflicts?.errors?.[0]?.type).toBe("overlap");
+
+  expect(warnings?.errors?.length ?? 0).toBe(0);
+  expect(warnings?.warnings?.length ?? 0).toBeGreaterThan(0);
+  expect(warnings?.warnings?.[0]?.type).toBe("duplicate");
 
   expect(result.firstSelection).toBe(0);
   expect(result.secondSelection).toBe(1);
@@ -144,73 +144,70 @@ test("Tile conflicts report errors/warnings and resolve deterministically by var
 test("Light criteria resolution is deterministic by mapping order for same-specificity overlaps", async ({ page }) => {
   await assertFoundrySession(page, { role: "gm", isGM: true });
 
-  const result = await page.evaluate(async () => {
-    const { convertLightCriteriaStateToPresets } = await import(
-      "/modules/eidolon-utilities/scripts/light-criteria/core/storage.js"
-    );
-    const { resolveRules } = await import(
-      "/modules/eidolon-utilities/scripts/criteria-engine/core/resolver.js"
-    );
+  const base = {
+    config: {
+      alpha: 0.5
+    }
+  };
 
-    const base = {
+  const state = {
+    left: "A",
+    right: "B"
+  };
+
+  const mappingA = {
+    id: "e2e-overlap-a",
+    categories: { left: "A" },
+    config: {
       config: {
-        alpha: 0.5
+        alpha: 0.1
       }
-    };
+    },
+    updatedAt: Date.now()
+  };
 
-    const state = {
-      left: "A",
-      right: "B"
-    };
-
-    const mappingA = {
-      id: "e2e-overlap-a",
-      categories: { left: "A" },
+  const mappingB = {
+    id: "e2e-overlap-b",
+    categories: { right: "B" },
+    config: {
       config: {
-        config: {
-          alpha: 0.1
-        }
-      },
-      updatedAt: Date.now()
-    };
+        alpha: 0.9
+      }
+    },
+    updatedAt: Date.now() + 1
+  };
 
-    const mappingB = {
-      id: "e2e-overlap-b",
-      categories: { right: "B" },
-      config: {
-        config: {
-          alpha: 0.9
-        }
-      },
-      updatedAt: Date.now() + 1
-    };
+  const firstState = {
+    base,
+    mappings: [mappingA, mappingB],
+    current: null
+  };
 
-    const firstState = {
-      base,
-      mappings: [mappingA, mappingB],
-      current: null
-    };
+  const secondState = {
+    base,
+    mappings: [mappingB, mappingA],
+    current: null
+  };
 
-    const secondState = {
-      base,
-      mappings: [mappingB, mappingA],
-      current: null
-    };
+  globalThis.foundry = {
+    utils: {
+      duplicate: (value) => JSON.parse(JSON.stringify(value))
+    }
+  };
 
-    const firstPresets = convertLightCriteriaStateToPresets(firstState);
-    const secondPresets = convertLightCriteriaStateToPresets(secondState);
+  const firstPresets = convertLightCriteriaStateToPresets(firstState);
+  const secondPresets = convertLightCriteriaStateToPresets(secondState);
 
-    const firstResolved = resolveRules(firstPresets.base, firstPresets.rules, state);
-    const secondResolved = resolveRules(secondPresets.base, secondPresets.rules, state);
+  const firstResolved = resolveRules(firstPresets.base, firstPresets.rules, state);
+  const secondResolved = resolveRules(secondPresets.base, secondPresets.rules, state);
 
-    return {
-      status: "ok",
-      firstAlpha: firstResolved?.config?.alpha,
-      secondAlpha: secondResolved?.config?.alpha,
-      firstRuleCount: firstPresets.rules.length,
-      secondRuleCount: secondPresets.rules.length
-    };
-  });
+  const result = {
+    status: "ok",
+    firstAlpha: firstResolved?.config?.alpha,
+    secondAlpha: secondResolved?.config?.alpha,
+    firstRuleCount: firstPresets.rules.length,
+    secondRuleCount: secondPresets.rules.length
+  };
 
   expect(result.status).toBe("ok");
   expect(result.firstRuleCount).toBe(2);

@@ -19,13 +19,15 @@ export async function seedCriteriaHarness(page) {
       throw new Error("E2E harness seeding requires a GM session.");
     }
 
-    const {
-      sanitizeLightConfigPayload,
-      setLightCriteriaState
-    } = await import("/modules/eidolon-utilities/scripts/light-criteria/core/storage.js");
-    const { setTileCriteria } = await import(
-      "/modules/eidolon-utilities/scripts/criteria-engine/core/tile-storage.js"
-    );
+    const sanitizeLightConfigPayload = (payload) => {
+      const duplicated = foundry.utils.deepClone(payload);
+      if (!duplicated || typeof duplicated !== "object") return null;
+      const allowedKeys = new Set(["config", "hidden", "vision"]);
+      for (const key of Object.keys(duplicated)) {
+        if (!allowedKeys.has(key)) delete duplicated[key];
+      }
+      return duplicated;
+    };
 
     const criteria = [
       {
@@ -179,7 +181,7 @@ export async function seedCriteriaHarness(page) {
       const stealthConfig = foundry.utils.deepClone(base);
       stealthConfig.hidden = true;
 
-      await setLightCriteriaState(light, {
+      await light.setFlag(moduleId, "lightCriteria", {
         base,
         mappings: [
           {
@@ -246,26 +248,21 @@ export async function seedCriteriaHarness(page) {
         tile = scene.getEmbeddedCollection("Tile")?.get(created?.id) ?? created;
       }
 
-      await setTileCriteria(
-        tile,
-        {
-          strategy: "select-one",
-          defaultTarget: { indexHint: 0 },
-          variants: [
-            {
-              criteria: { "e2e-weather": "Rain" },
-              target: { indexHint: 1 }
-            },
-            {
-              criteria: { "e2e-weather": "Rain", "e2e-phase": "Night" },
-              target: { indexHint: 2 }
-            }
-          ]
-        },
-        {
-          strictValidation: true
-        }
-      );
+      await tile.setFlag(moduleId, "tileCriteria", {
+        strategy: "select-one",
+        defaultTarget: { indexHint: 0 },
+        variants: [
+          {
+            criteria: { "e2e-weather": "Rain" },
+            target: { indexHint: 1 }
+          },
+          {
+            criteria: { "e2e-weather": "Rain", "e2e-phase": "Night" },
+            target: { indexHint: 2 }
+          }
+        ]
+      });
+      await tile.unsetFlag?.(moduleId, "fileIndex");
 
       return tile.id;
     };

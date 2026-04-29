@@ -9,11 +9,6 @@ test("Scene criteria switches apply stacked light mutations (including hidden) a
     const api = game.modules?.get(moduleId)?.api?.criteria;
     if (!api) return { status: "missing-api" };
 
-    const {
-      sanitizeLightConfigPayload,
-      setLightCriteriaState
-    } = await import("/modules/eidolon-utilities/scripts/light-criteria/core/storage.js");
-
     const scene = game.scenes?.viewed ?? game.scenes?.active ?? null;
     if (!scene) return { status: "no-scene" };
 
@@ -24,6 +19,16 @@ test("Scene criteria switches apply stacked light mutations (including hidden) a
     const deepClone = (value) => {
       if (typeof structuredClone === "function") return structuredClone(value);
       return JSON.parse(JSON.stringify(value));
+    };
+
+    const sanitizeLightConfigPayload = (payload) => {
+      const duplicated = deepClone(payload);
+      if (!duplicated || typeof duplicated !== "object") return null;
+      const allowedKeys = new Set(["config", "hidden", "vision"]);
+      for (const key of Object.keys(duplicated)) {
+        if (!allowedKeys.has(key)) delete duplicated[key];
+      }
+      return duplicated;
     };
 
     const getByPath = (source, path) => {
@@ -182,7 +187,7 @@ test("Scene criteria switches apply stacked light mutations (including hidden) a
 
     try {
       await api.setCriteria?.(criteria, scene);
-      await setLightCriteriaState(light, lightCriteriaPayload);
+      await light.setFlag(moduleId, "lightCriteria", lightCriteriaPayload);
 
       const persistedActive = await api.applyState?.(active, scene);
       const activeLight = readLight(light.id);
@@ -231,7 +236,7 @@ test("Scene criteria switches apply stacked light mutations (including hidden) a
         if (originalLightCriteria === undefined) {
           await light.unsetFlag?.(moduleId, "lightCriteria");
         } else {
-          await setLightCriteriaState(light, originalLightCriteria);
+          await light.setFlag(moduleId, "lightCriteria", originalLightCriteria);
         }
 
         await api.setCriteria?.(originalCriteria, scene);
