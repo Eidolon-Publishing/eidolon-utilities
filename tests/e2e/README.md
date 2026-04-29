@@ -4,13 +4,40 @@ This folder contains a baseline Playwright setup for Foundry credentialed tests.
 
 ## 1) Configure credentials
 
-Copy `.env.example` to `.env` and fill in:
+Copy `.env.example` to `.env` or another ignored local env file and fill in:
 
 - `FOUNDRY_URL`
 - `GM_USERNAME` / `GM_PASSWORD`
-- `PLAYER_USERNAME` / `PLAYER_PASSWORD`
+- `PLAYER_USERNAME` / `PLAYER_PASSWORD` for player permission tests
 
-Use a full world join URL (for example `https://foundry.example.com/join`).
+`FOUNDRY_URL` may be either the Foundry base URL or a full join URL. These are equivalent:
+
+```dotenv
+FOUNDRY_URL=https://foundry.example.com
+FOUNDRY_URL=https://foundry.example.com/join
+```
+
+For endpoint-specific local profiles, keep the values in an ignored file:
+
+```dotenv
+# .env.foundry.local
+FOUNDRY_PROFILE=v12
+FOUNDRY_V12_URL=https://foundry-v12.example.com
+FOUNDRY_V13_URL=https://foundry-v13.example.com
+GM_USERNAME=gm-user
+GM_PASSWORD=...
+```
+
+Then run:
+
+```bash
+PLAYWRIGHT_ENV_FILE=.env.foundry.local npm run e2e
+```
+
+Player credentials are optional for GM-only runs. When `PLAYER_USERNAME` and
+`PLAYER_PASSWORD` are not set, the Playwright `player` project is not registered
+and the player auth setup is skipped. Set `E2E_REQUIRE_PLAYER=true` to make
+missing player credentials fail configuration intentionally.
 
 ## 2) Install browser runtime
 

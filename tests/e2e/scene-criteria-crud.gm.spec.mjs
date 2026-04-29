@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test } from "playwright/test";
 import { assertFoundrySession } from "./helpers/session-assertions.mjs";
 
 test("GM can round-trip scene criteria create/update via API", async ({ page }) => {

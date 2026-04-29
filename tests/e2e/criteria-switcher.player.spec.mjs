@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test } from "playwright/test";
 import { assertFoundrySession } from "./helpers/session-assertions.mjs";
 
 test("Player cannot open criteria switcher via module API", async ({ page }) => {

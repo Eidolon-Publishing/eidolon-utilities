@@ -1,9 +1,11 @@
-import { expect, test } from "@playwright/test";
+import { expect, test } from "playwright/test";
 import { getStoragePath } from "./helpers/foundry-auth.mjs";
+import { hasRoleCredentials } from "./helpers/e2e-env.mjs";
 import { applyAnyCriteriaChange, readCriteriaValue } from "./helpers/criteria-engine.mjs";
 import { assertFoundrySession } from "./helpers/session-assertions.mjs";
 
 test("GM-applied criteria state is visible to player", async ({ browser, page }) => {
+  test.skip(!hasRoleCredentials("player"), "PLAYER_USERNAME/PLAYER_PASSWORD are not configured.");
   await assertFoundrySession(page, { role: "gm", isGM: true });
 
   const applied = await applyAnyCriteriaChange(page);

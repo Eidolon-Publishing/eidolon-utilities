@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test } from "playwright/test";
 import { assertFoundrySession } from "./helpers/session-assertions.mjs";
 
 test("Player cannot apply criteria state via API", async ({ page }) => {

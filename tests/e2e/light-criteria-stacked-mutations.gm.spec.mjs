@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test } from "playwright/test";
 import { assertFoundrySession } from "./helpers/session-assertions.mjs";
 
 test("Scene criteria switches apply stacked light mutations (including hidden) and revert cleanly", async ({ page }) => {

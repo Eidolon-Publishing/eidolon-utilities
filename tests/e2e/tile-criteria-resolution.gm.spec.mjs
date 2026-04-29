@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test } from "playwright/test";
 import { assertFoundrySession } from "./helpers/session-assertions.mjs";
 
 test("GM criteria apply resolves tile variant and raw flags consistently", async ({ page }) => {

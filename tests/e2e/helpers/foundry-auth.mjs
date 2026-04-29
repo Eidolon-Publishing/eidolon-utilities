@@ -1,36 +1,18 @@
 import fs from "node:fs/promises";
 import path from "node:path";
+import {
+  getConfiguredFoundryUrl,
+  requireRoleCredentials
+} from "./e2e-env.mjs";
 
 const AUTH_DIR = "tests/e2e/.auth";
 
-function requireEnv(name) {
-  const value = process.env[name]?.trim();
-  if (!value) {
-    throw new Error(`Missing required environment variable: ${name}`);
-  }
-  return value;
-}
-
 export function getFoundryUrl() {
-  return requireEnv("FOUNDRY_URL");
+  return getConfiguredFoundryUrl();
 }
 
 export function getRoleCredentials(role) {
-  if (role === "gm") {
-    return {
-      username: requireEnv("GM_USERNAME"),
-      password: requireEnv("GM_PASSWORD")
-    };
-  }
-
-  if (role === "player") {
-    return {
-      username: requireEnv("PLAYER_USERNAME"),
-      password: requireEnv("PLAYER_PASSWORD")
-    };
-  }
-
-  throw new Error(`Unknown auth role: ${role}`);
+  return requireRoleCredentials(role);
 }
 
 export async function ensureAuthDir() {

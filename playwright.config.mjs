@@ -1,7 +1,43 @@
-import { defineConfig } from "@playwright/test";
+import { defineConfig } from "playwright/test";
 import dotenv from "dotenv";
+import {
+  getConfiguredFoundryUrl,
+  hasRoleCredentials,
+  envFlag
+} from "./tests/e2e/helpers/e2e-env.mjs";
 
 dotenv.config({ path: process.env.PLAYWRIGHT_ENV_FILE ?? ".env" });
+
+const hasFoundryEndpoint = Boolean(process.env.FOUNDRY_URL || process.env.FOUNDRY_PROFILE);
+const foundryUrl = hasFoundryEndpoint
+  ? getConfiguredFoundryUrl()
+  : undefined;
+const includePlayerProject = hasRoleCredentials("player") || envFlag("E2E_REQUIRE_PLAYER");
+const projects = [
+  {
+    name: "setup",
+    testMatch: /auth\.setup\.mjs/
+  },
+  {
+    name: "gm",
+    testMatch: /.*\.gm\.spec\.mjs/,
+    dependencies: ["setup"],
+    use: {
+      storageState: "tests/e2e/.auth/gm.json"
+    }
+  }
+];
+
+if (includePlayerProject) {
+  projects.push({
+    name: "player",
+    testMatch: /.*\.player\.spec\.mjs/,
+    dependencies: ["setup"],
+    use: {
+      storageState: "tests/e2e/.auth/player.json"
+    }
+  });
+}
 
 export default defineConfig({
   testDir: "./tests/e2e",
@@ -15,32 +51,10 @@ export default defineConfig({
     timeout: 10_000
   },
   use: {
-    baseURL: process.env.FOUNDRY_URL,
+    baseURL: foundryUrl,
     trace: "retain-on-failure",
     screenshot: "only-on-failure",
     video: "retain-on-failure"
   },
-  projects: [
-    {
-      name: "setup",
-      testMatch: /auth\.setup\.mjs/
-    },
-    {
-      name: "gm",
-      testMatch: /.*\.gm\.spec\.mjs/,
-      dependencies: ["setup"],
-      use: {
-        storageState: "tests/e2e/.auth/gm.json"
-      }
-    },
-    {
-      name: "player",
-      testMatch: /.*\.player\.spec\.mjs/,
-      dependencies: ["setup"],
-      use: {
-        storageState: "tests/e2e/.auth/player.json"
-      }
-    }
-  ]
+  projects
 });
-
