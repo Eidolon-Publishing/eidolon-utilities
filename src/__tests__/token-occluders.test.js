@@ -1,7 +1,7 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import { getTokenOccluderConfig, isTokenOccluderActive } from "../../scripts/token-occluders/core/flag-utils.js";
-import { getTokenTestPoints, inspectWallIntersection, wallBlocksSegment } from "../../scripts/token-occluders/core/runtime.js";
+import { getTokenTestPoints, inspectWallIntersection, refreshTokenOccluders, wallBlocksSegment } from "../../scripts/token-occluders/core/runtime.js";
 
 globalThis.foundry = {
 	utils: {
@@ -110,6 +110,24 @@ describe("isTokenOccluderActive", () => {
 		};
 
 		expect(isTokenOccluderActive(wallDoc)).toBe(false);
+	});
+});
+
+describe("refreshTokenOccluders", () => {
+	it("falls back to a v12-compatible perception refresh when refreshVisibility is unsupported", () => {
+		const update = vi.fn((flags) => {
+			if (flags.refreshVisibility) {
+				throw new Error("\"refreshVisibility\" is not defined as a supported RenderFlag option.");
+			}
+		});
+		globalThis.canvas = { perception: { update } };
+
+		refreshTokenOccluders();
+
+		expect(update).toHaveBeenCalledWith({ refreshVisibility: true });
+		expect(update).toHaveBeenCalledWith({ refreshVision: true });
+
+		delete globalThis.canvas;
 	});
 });
 

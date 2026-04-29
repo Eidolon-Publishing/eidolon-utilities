@@ -30,7 +30,17 @@ export function invalidateTokenOccluderCache() {
  */
 export function refreshTokenOccluders() {
 	invalidateTokenOccluderCache();
-	canvas?.perception?.update?.({ refreshVisibility: true });
+	const perception = canvas?.perception;
+	if (!perception?.update) return;
+
+	try {
+		perception.update({ refreshVisibility: true });
+		return;
+	} catch (error) {
+		if (!String(error?.message ?? error).includes("refreshVisibility")) throw error;
+	}
+
+	perception.update({ refreshVision: true });
 }
 
 export function setTokenOccluderDebug(enabled) {
