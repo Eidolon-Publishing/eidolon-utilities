@@ -39,6 +39,10 @@ Player credentials are optional for GM-only runs. When `PLAYER_USERNAME` and
 and the player auth setup is skipped. Set `E2E_REQUIRE_PLAYER=true` to make
 missing player credentials fail configuration intentionally.
 
+E2E runs default to a single worker because the suite mutates one shared Foundry
+world. You can override this with `E2E_WORKERS`, but only do that for tests that
+use isolated worlds or isolated scenes.
+
 ## 2) Install browser runtime
 
 ```bash

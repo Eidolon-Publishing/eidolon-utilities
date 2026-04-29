@@ -9,7 +9,7 @@
     "test": "node ./node_modules/vitest/vitest.mjs src/__tests__",
     "test:run": "node ./node_modules/vitest/vitest.mjs run src/__tests__",
     "e2e": "node ./node_modules/playwright/cli.js test",
-    "e2e:fast": "node ./node_modules/playwright/cli.js test tests/e2e/harness-seed.gm.spec.mjs tests/e2e/criteria-state-sync.gm.spec.mjs tests/e2e/criteria-state-guard.player.spec.mjs tests/e2e/conflict-resolution-order.gm.spec.mjs",
+    "e2e:fast": "node ./node_modules/playwright/cli.js test tests/e2e/module-api-smoke.gm.spec.mjs tests/e2e/harness-seed.gm.spec.mjs tests/e2e/criteria-state-sync.gm.spec.mjs tests/e2e/criteria-state-guard.player.spec.mjs tests/e2e/conflict-resolution-order.gm.spec.mjs",
     "e2e:headed": "node ./node_modules/playwright/cli.js test --headed",
     "e2e:ui": "node ./node_modules/playwright/cli.js test --ui",
     "e2e:install": "node ./node_modules/playwright/cli.js install chromium",

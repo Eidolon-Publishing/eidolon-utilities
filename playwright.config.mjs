@@ -13,6 +13,7 @@ const foundryUrl = hasFoundryEndpoint
   ? getConfiguredFoundryUrl()
   : undefined;
 const includePlayerProject = hasRoleCredentials("player") || envFlag("E2E_REQUIRE_PLAYER");
+const workerCount = Number(process.env.E2E_WORKERS ?? 1);
 const projects = [
   {
     name: "setup",
@@ -44,7 +45,7 @@ export default defineConfig({
   fullyParallel: false,
   forbidOnly: Boolean(process.env.CI),
   retries: process.env.CI ? 2 : 0,
-  workers: process.env.CI ? 1 : undefined,
+  workers: Number.isFinite(workerCount) && workerCount > 0 ? workerCount : 1,
   reporter: process.env.CI ? [["github"], ["html", { open: "never" }]] : [["list"], ["html", { open: "never" }]],
   timeout: 90_000,
   expect: {

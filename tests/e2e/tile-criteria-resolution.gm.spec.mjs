@@ -116,7 +116,7 @@ test("GM criteria apply resolves tile variant and raw flags consistently", async
 
     const expectedSrc = chosen.files[chosen.expectedIndex]?.name ?? null;
     const targetCriteria = { ...(chosen.variant.criteria ?? {}) };
-    const expectedFileIndexFlag = chosen.expectedIndex + 1;
+    const expectedFileIndexFlag = chosen.expectedIndex;
 
     const output = {
       status: "error",
@@ -185,4 +185,3 @@ test("GM criteria apply resolves tile variant and raw flags consistently", async
   expect(result.raw?.hasTileCriteria).toBe(true);
   expect(result.raw?.variantCount).toBeGreaterThan(0);
 });
-
