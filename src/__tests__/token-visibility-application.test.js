@@ -18,6 +18,20 @@ describe("token visibility application", () => {
 		expect(token.mesh.visible).toBe(true);
 	});
 
+	it("does nothing when no occlusion state is provided", () => {
+		const token = { visible: true, mesh: { visible: true } };
+		const result = applyOccludedTokenVisibility({
+			token,
+			mouse: { emulateMoveEvent: vi.fn() },
+			canvas: { perception: { update: vi.fn() } },
+			constants: { TOKEN_OCCLUSION_MODES: { VISIBLE: 1 } }
+		});
+
+		expect(result).toEqual({ changed: false, refreshedOcclusion: false });
+		expect(token.visible).toBe(true);
+		expect(token.mesh.visible).toBe(true);
+	});
+
 	it("hides visible tokens and emulates pointer movement", () => {
 		const mouse = { emulateMoveEvent: vi.fn() };
 		const token = { visible: true, mesh: { visible: true }, layer: { occlusionMode: 0 } };

@@ -119,7 +119,7 @@ function applyTokenOccluderVisibility(token) {
 	const occlusion = evaluateTokenOcclusion(token);
 	if (debugEnabled) logVisibilityCheck(token, coreVisible, occlusion);
 	if (!occlusion.occluded) return;
-	applyOccludedTokenVisibility({ token });
+	applyOccludedTokenVisibility({ token, occlusion });
 }
 
 export function evaluateTokenOcclusion(token) {

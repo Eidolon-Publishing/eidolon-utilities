@@ -39,31 +39,53 @@ globalThis.foundry = {
 };
 
 describe("getTokenOccluderConfig", () => {
-	it("defaults door gating on when linked door metadata exists", () => {
+	it("defaults door gating on when Eidolon door-link metadata references the wall", () => {
 		const wallDoc = {
-			flags: {
-				"map-ui-presets": {
-					links: {
-						doors: ["door-a"],
-					},
-				},
-			},
+			id: "wall-a",
+			flags: {},
 		};
+		const scene = {
+			walls: new Map([
+				["door-a", {
+					id: "door-a",
+					door: 1,
+					ds: 0,
+					flags: {
+						"eidolon-utilities": {
+							"door-links": { reflect: ["wall-a"] },
+						},
+					},
+				}],
+				["wall-a", wallDoc],
+			]),
+		};
+		wallDoc.parent = scene;
 
 		expect(getTokenOccluderConfig(wallDoc)).toEqual({ enabled: false, gateByLinkedDoors: true });
 	});
 
 	it("respects explicit flag overrides", () => {
 		const wallDoc = {
+			id: "wall-a",
 			getFlag: () => ({ enabled: true, gateByLinkedDoors: false }),
-			flags: {
-				"map-ui-presets": {
-					links: {
-						doors: ["door-a"],
-					},
-				},
-			},
+			flags: {},
 		};
+		const scene = {
+			walls: new Map([
+				["door-a", {
+					id: "door-a",
+					door: 1,
+					ds: 0,
+					flags: {
+						"eidolon-utilities": {
+							"door-links": { reflect: ["wall-a"] },
+						},
+					},
+				}],
+				["wall-a", wallDoc],
+			]),
+		};
+		wallDoc.parent = scene;
 
 		expect(getTokenOccluderConfig(wallDoc)).toEqual({ enabled: true, gateByLinkedDoors: false });
 	});
@@ -72,42 +94,72 @@ describe("getTokenOccluderConfig", () => {
 describe("isTokenOccluderActive", () => {
 	it("activates when a linked door is closed or locked", () => {
 		const wallDoc = {
-			parent: {
-				walls: new Map([
-					["door-open", { door: 1, ds: 1 }],
-					["door-locked", { door: 1, ds: 2 }],
-				]),
-			},
+			id: "wall-a",
 			getFlag: () => ({ enabled: true, gateByLinkedDoors: true }),
-			flags: {
-				"map-ui-presets": {
-					links: {
-						doors: ["door-open", "door-locked"],
-					},
-				},
-			},
+			flags: {},
 		};
+		const scene = {
+			walls: new Map([
+				["door-open", {
+					id: "door-open",
+					door: 1,
+					ds: 1,
+					flags: {
+						"eidolon-utilities": {
+							"door-links": { reflect: ["wall-a"] },
+						},
+					},
+				}],
+				["door-locked", {
+					id: "door-locked",
+					door: 1,
+					ds: 2,
+					flags: {
+						"eidolon-utilities": {
+							"door-links": { reflect: ["wall-a"] },
+						},
+					},
+				}],
+				["wall-a", wallDoc],
+			]),
+		};
+		wallDoc.parent = scene;
 
 		expect(isTokenOccluderActive(wallDoc)).toBe(true);
 	});
 
 	it("deactivates when all linked doors are open", () => {
 		const wallDoc = {
-			parent: {
-				walls: new Map([
-					["door-open-a", { door: 1, ds: 1 }],
-					["door-open-b", { door: 1, ds: 1 }],
-				]),
-			},
+			id: "wall-a",
 			getFlag: () => ({ enabled: true, gateByLinkedDoors: true }),
-			flags: {
-				"map-ui-presets": {
-					links: {
-						doors: ["door-open-a", "door-open-b"],
-					},
-				},
-			},
+			flags: {},
 		};
+		const scene = {
+			walls: new Map([
+				["door-open-a", {
+					id: "door-open-a",
+					door: 1,
+					ds: 1,
+					flags: {
+						"eidolon-utilities": {
+							"door-links": { reflect: ["wall-a"] },
+						},
+					},
+				}],
+				["door-open-b", {
+					id: "door-open-b",
+					door: 1,
+					ds: 1,
+					flags: {
+						"eidolon-utilities": {
+							"door-links": { passthru: ["wall-a"] },
+						},
+					},
+				}],
+				["wall-a", wallDoc],
+			]),
+		};
+		wallDoc.parent = scene;
 
 		expect(isTokenOccluderActive(wallDoc)).toBe(false);
 	});

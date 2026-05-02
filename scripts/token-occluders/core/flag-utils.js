@@ -1,16 +1,29 @@
 import { DEFAULT_TOKEN_OCCLUDER_CONFIG, FLAG_TOKEN_OCCLUDER, MODULE_ID } from "./constants.js";
+import { getDoorLinks } from "../../door-links/core/flag-utils.js";
 
 /**
- * Read linked door wall IDs from map-ui-presets metadata on a wall.
+ * Read linked door wall IDs from Eidolon's door-link metadata.
  *
  * @param {object} wallDoc
+ * @param {object} [scene]
  * @returns {string[]}
  */
-export function getLinkedDoorIds(wallDoc) {
-	const raw = wallDoc?.flags?.["map-ui-presets"]?.links?.doors;
-	if (Array.isArray(raw)) return raw.filter((id) => typeof id === "string" && id.length > 0);
-	if (typeof raw === "string" && raw.length > 0) return [raw];
-	return [];
+export function getLinkedDoorIds(wallDoc, scene = wallDoc?.parent) {
+	const wallId = wallDoc?.id ?? wallDoc?._id;
+	if (!wallId) return [];
+
+	const linkedDoorIds = [];
+	for (const doorDoc of getSceneWalls(scene)) {
+		const doorId = doorDoc?.id ?? doorDoc?._id;
+		if (!doorId || doorId === wallId || doorDoc.door === 0) continue;
+
+		const doorLinks = getDoorLinks(doorDoc);
+		if (Object.values(doorLinks).some((wallIds) => Array.isArray(wallIds) && wallIds.includes(wallId))) {
+			linkedDoorIds.push(doorId);
+		}
+	}
+
+	return linkedDoorIds;
 }
 
 /**
@@ -20,10 +33,11 @@ export function getLinkedDoorIds(wallDoc) {
  * the user explicitly overrides that flag.
  *
  * @param {object} wallDoc
+ * @param {object} [scene]
  * @returns {{ enabled: boolean, gateByLinkedDoors: boolean }}
  */
-export function getTokenOccluderConfig(wallDoc) {
-	const linkedDoorIds = getLinkedDoorIds(wallDoc);
+export function getTokenOccluderConfig(wallDoc, scene = wallDoc?.parent) {
+	const linkedDoorIds = getLinkedDoorIds(wallDoc, scene);
 	const raw = wallDoc?.getFlag?.(MODULE_ID, FLAG_TOKEN_OCCLUDER)
 		?? wallDoc?.flags?.[MODULE_ID]?.[FLAG_TOKEN_OCCLUDER]
 		?? {};
@@ -45,15 +59,15 @@ export function getTokenOccluderConfig(wallDoc) {
  * @returns {boolean}
  */
 export function isTokenOccluderActive(wallDoc, scene = wallDoc?.parent) {
-	const config = getTokenOccluderConfig(wallDoc);
+	const config = getTokenOccluderConfig(wallDoc, scene);
 	if (!config.enabled) return false;
 
-	const linkedDoorIds = getLinkedDoorIds(wallDoc);
+	const linkedDoorIds = getLinkedDoorIds(wallDoc, scene);
 	if (!config.gateByLinkedDoors || linkedDoorIds.length === 0) return true;
 	if (!scene?.walls) return false;
 
 	for (const doorId of linkedDoorIds) {
-		const doorDoc = scene.walls.get(doorId);
+		const doorDoc = getSceneWall(scene, doorId);
 		if (!doorDoc) continue;
 		if (doorDoc.door === 0) continue;
 		if (doorDoc.ds !== 1) return true;
@@ -74,8 +88,24 @@ export function touchesTokenOccluderState(changes) {
 	if (changes.dir !== undefined) return true;
 	if (changes.ds !== undefined) return true;
 
-	if (foundry?.utils?.hasProperty?.(changes, `flags.${MODULE_ID}.${FLAG_TOKEN_OCCLUDER}`)) return true;
-	if (foundry?.utils?.hasProperty?.(changes, "flags.map-ui-presets.links.doors")) return true;
+	const hasProperty = globalThis.foundry?.utils?.hasProperty;
+	if (hasProperty?.(changes, `flags.${MODULE_ID}.${FLAG_TOKEN_OCCLUDER}`)) return true;
+	if (hasProperty?.(changes, `flags.${MODULE_ID}.door-links`)) return true;
 
 	return false;
+}
+
+function getSceneWalls(scene) {
+	const walls = scene?.walls;
+	if (!walls) return [];
+	if (typeof walls.values === "function") return Array.from(walls.values());
+	if (typeof walls[Symbol.iterator] === "function") return Array.from(walls);
+	return [];
+}
+
+function getSceneWall(scene, wallId) {
+	const walls = scene?.walls;
+	if (!walls) return null;
+	if (typeof walls.get === "function") return walls.get(wallId) ?? null;
+	return getSceneWalls(scene).find((wallDoc) => (wallDoc?.id ?? wallDoc?._id) === wallId) ?? null;
 }

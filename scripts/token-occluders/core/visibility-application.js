@@ -5,7 +5,7 @@ export function applyOccludedTokenVisibility({
 	canvas = globalThis.canvas,
 	constants = globalThis.CONST
 }) {
-	if (!occlusion.occluded) return { changed: false, refreshedOcclusion: false };
+	if (!occlusion?.occluded) return { changed: false, refreshedOcclusion: false };
 
 	const wasVisible = token.visible;
 	token.visible = false;
