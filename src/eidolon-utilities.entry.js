@@ -44,5 +44,7 @@ import "../scripts/soft-vision/index.js";
 import "../scripts/soft-light/index.js";
 // Directional teleport - region behavior for edge-biased token teleportation
 import "../scripts/directional-teleport/index.js";
+// Elevator stops - region behavior for linked-floor elevator travel
+import "../scripts/elevator-stops/index.js";
 // Better Roofs multi-link - comma-separated occlusionLinkId support
 import "../scripts/betterroofs-multilink/index.js";

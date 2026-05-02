@@ -55,7 +55,8 @@
   ],
   "documentTypes": {
     "RegionBehavior": {
-      "directionalTeleport": {}
+      "directionalTeleport": {},
+      "elevatorStop": {}
     }
   },
   "url": "https://github.com/Eidolon-Publishing/eidolon-utilities",

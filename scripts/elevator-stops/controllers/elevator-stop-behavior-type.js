@@ -1,0 +1,102 @@
+import { getRandomDestination } from "../../directional-teleport/controllers/random-destination-controller.js";
+import { shouldTeleport } from "../../directional-teleport/controllers/teleport-permission-controller.js";
+import { teleportTokenToRegion } from "../../directional-teleport/controllers/token-teleport-controller.js";
+import { PROMPT_MODES } from "../core/constants.js";
+import { chooseElevatorStop } from "./elevator-dialog-controller.js";
+import { handleElevatorStopEvent } from "./elevator-event-controller.js";
+
+export function createElevatorStopRegionBehaviorType({
+	RegionBehaviorType,
+	BooleanField,
+	NumberField,
+	StringField,
+	logPrefix,
+}) {
+	return class ElevatorStopRegionBehaviorType extends RegionBehaviorType {
+		static LOCALIZATION_PREFIXES = ["EIDUTIL.TYPES.elevatorStop"];
+
+		static defineSchema() {
+			return {
+				elevatorId: new StringField({
+					required: true,
+					initial: "",
+					nullable: false,
+				}),
+				elevatorName: new StringField({
+					required: false,
+					initial: "",
+					nullable: false,
+				}),
+				stopLabel: new StringField({
+					required: false,
+					initial: "",
+					nullable: false,
+				}),
+				stopOrder: new NumberField({
+					required: true,
+					initial: 0,
+					integer: true,
+					nullable: false,
+				}),
+				promptMode: new StringField({
+					required: true,
+					initial: PROMPT_MODES.AUTO,
+					nullable: false,
+					choices: {
+						[PROMPT_MODES.AUTO]: "Auto",
+						[PROMPT_MODES.CONFIRM]: "Confirm",
+						[PROMPT_MODES.PICKER]: "Floor Picker",
+					},
+				}),
+				playersOnly: new BooleanField({
+					initial: false,
+				}),
+			};
+		}
+
+		static events = {
+			[CONST.REGION_EVENTS.TOKEN_MOVE_IN]: this._onTokenMoveIn,
+		};
+
+		static async _onTokenMoveIn(event) {
+			if (event.data.forced) return;
+			if (this.playersOnly && event.user?.isGM) return;
+			await ElevatorStopRegionBehaviorType._handleElevatorStop.call(this, event);
+		}
+
+		static async _handleElevatorStop(event) {
+			await handleElevatorStopEvent({
+				behavior: this,
+				event,
+				chooseStop: (context) => ElevatorStopRegionBehaviorType._chooseStop(context),
+				teleportToken: (token, destinationRegion, user) =>
+					ElevatorStopRegionBehaviorType._teleportToken(token, destinationRegion, user),
+				shouldTeleport: (token, destinationRegion, user) =>
+					ElevatorStopRegionBehaviorType._shouldTeleport(token, destinationRegion, user),
+				canvasAnimation: CanvasAnimation,
+				fromUuidSyncFn: fromUuidSync,
+				scenes: game.scenes,
+				logPrefix,
+			});
+		}
+
+		static _shouldTeleport(token, destinationRegion, user) {
+			return shouldTeleport({ token, destination: destinationRegion, user, users: game.users });
+		}
+
+		static async _chooseStop(context) {
+			return chooseElevatorStop(context);
+		}
+
+		static async _teleportToken(originToken, destinationRegion, user) {
+			await teleportTokenToRegion(originToken, destinationRegion, user, {
+				getDestination: (region, token) => getRandomDestination(region, token),
+				RegionObjectClass: CONFIG.Region.objectClass,
+				TokenObjectClass: CONFIG.Token.objectClass,
+				TokenDocumentImplementation: TokenDocument.implementation,
+				combats: game.combats,
+				socket: game.socket,
+			});
+		}
+	};
+}
