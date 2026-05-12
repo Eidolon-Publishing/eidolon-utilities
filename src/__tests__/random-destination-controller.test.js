@@ -66,6 +66,27 @@ describe("directional teleport random destination controller", () => {
     }).elevation).toBe(10);
   });
 
+  it("supports caller-specific destination elevation policy", () => {
+    const region = makeGridlessRegion();
+    const token = makeToken({ elevation: 99 });
+
+    expect(getRandomDestination(region, token, {
+      random: sequenceRandom([0.2, 0.25, 0.25]),
+      resolveElevation: (destinationRegion) => destinationRegion.bottom
+    }).elevation).toBe(0);
+  });
+
+  it("preserves token elevation when destination region has no elevation bounds", () => {
+    const region = makeGridlessRegion();
+    region.bottom = null;
+    region.top = null;
+    const token = makeToken({ elevation: 15 });
+
+    expect(getRandomDestination(region, token, {
+      random: sequenceRandom([0.2, 0.25, 0.25])
+    }).elevation).toBe(15);
+  });
+
   it("throws when the destination region is empty", () => {
     const region = makeGridlessRegion();
     region.polygons = [];

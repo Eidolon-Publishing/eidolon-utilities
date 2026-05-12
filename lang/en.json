@@ -26,6 +26,7 @@
 	"EIDUTIL.TYPES.elevatorStop.Confirm": "Send {token} to {stop}?",
 	"EIDUTIL.TYPES.elevatorStop.PickerPrompt": "Choose a destination for {token}.",
 	"EIDUTIL.TYPES.elevatorStop.FloorLabel": "Floor",
+	"EIDUTIL.TYPES.elevatorStop.PanToToken": "Center view on token",
 	"EIDUTIL.TYPES.elevatorStop.Go": "Go",
 	"EIDUTIL.elevatorStop.DefaultElevatorName": "Elevator",
 	"EIDUTIL.elevatorStop.TokenFallback": "Token",

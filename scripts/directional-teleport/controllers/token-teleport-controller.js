@@ -8,7 +8,9 @@ export async function teleportTokenToRegion(
 		TokenObjectClass = globalThis.CONFIG?.Token?.objectClass,
 		TokenDocumentImplementation = globalThis.TokenDocument?.implementation,
 		combats = globalThis.game?.combats ?? [],
-		socket = globalThis.game?.socket
+		socket = globalThis.game?.socket,
+		panToToken = false,
+		canvas = globalThis.canvas
 	} = {}
 ) {
 	const destinationScene = destinationRegion.parent;
@@ -41,6 +43,7 @@ export async function teleportTokenToRegion(
 
 	if (originToken === destinationToken) {
 		await originToken.update(destination, { teleport: true, forced: true });
+		if (panToToken && user.isSelf) await panCanvasToToken({ token: originToken, destination, canvas });
 		return { destinationToken: originToken, destination, crossScene: false };
 	}
 
@@ -72,9 +75,35 @@ export async function teleportTokenToRegion(
 
 	if (user.isSelf) {
 		if (originScene.isView) await destinationScene.view();
+		if (panToToken) await panCanvasToToken({ token: destinationToken, destination, canvas });
 	} else if (originScene.id === user.viewedScene) {
 		await socket.emit("pullToScene", destinationScene.id, user.id);
 	}
 
 	return { destinationToken, destination, crossScene: true };
+}
+
+async function panCanvasToToken({ token, destination, canvas }) {
+	if (typeof canvas?.animatePan !== "function") return;
+	const center = getTokenCenter({ token, destination, canvas });
+	if (!center) return;
+	await canvas.animatePan(center);
+}
+
+function getTokenCenter({ token, destination, canvas }) {
+	const objectCenter = token?.object?.center;
+	if (Number.isFinite(objectCenter?.x) && Number.isFinite(objectCenter?.y)) return {
+		x: objectCenter.x,
+		y: objectCenter.y,
+	};
+
+	const gridSize = token?.parent?.grid?.size ?? canvas?.scene?.grid?.size ?? canvas?.grid?.size;
+	const width = Number(token?.width ?? token?.document?.width ?? 1);
+	const height = Number(token?.height ?? token?.document?.height ?? 1);
+	if (!Number.isFinite(destination?.x) || !Number.isFinite(destination?.y) || !Number.isFinite(gridSize)) return null;
+
+	return {
+		x: destination.x + (width * gridSize) / 2,
+		y: destination.y + (height * gridSize) / 2,
+	};
 }

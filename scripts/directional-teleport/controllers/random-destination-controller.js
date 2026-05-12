@@ -3,7 +3,8 @@ export function getRandomDestination(
 	token,
 	{
 		random = Math.random,
-		RectangleClass = globalThis.PIXI?.Rectangle
+		RectangleClass = globalThis.PIXI?.Rectangle,
+		resolveElevation = resolveClampedTokenElevation
 	} = {}
 ) {
 	const scene = region.document.parent;
@@ -11,7 +12,7 @@ export function getRandomDestination(
 
 	if (region.polygons.length === 0) throw new Error(`${region.document.uuid} is empty`);
 
-	const elevation = clamp(token.document.elevation, region.bottom, region.top);
+	const elevation = resolveElevation(region, token);
 	const pivot = token.getCenterPoint({ x: 0, y: 0 });
 	let position;
 
@@ -99,6 +100,29 @@ export function getRandomDestination(
 
 	if (!position) throw new Error(`${region.document.uuid} cannot accommodate ${token.document.uuid}`);
 	return position;
+}
+
+export function resolveClampedTokenElevation(region, token) {
+	const elevation = token.document.elevation;
+	const bottom = toFiniteNumber(region.bottom);
+	const top = toFiniteNumber(region.top);
+	const hasBottom = bottom != null;
+	const hasTop = top != null;
+	if (hasBottom && hasTop) return clamp(elevation, bottom, top);
+	if (hasBottom) return Math.max(elevation, bottom);
+	if (hasTop) return Math.min(elevation, top);
+	return elevation;
+}
+
+export function resolveRegionBottomElevation(region, token) {
+	const bottom = toFiniteNumber(region.bottom);
+	return bottom != null ? bottom : resolveClampedTokenElevation(region, token);
+}
+
+function toFiniteNumber(value) {
+	if (value == null || value === "") return null;
+	const number = Number(value);
+	return Number.isFinite(number) ? number : null;
 }
 
 function clamp(value, min, max) {

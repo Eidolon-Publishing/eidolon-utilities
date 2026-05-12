@@ -1,4 +1,4 @@
-import { getRandomDestination } from "../../directional-teleport/controllers/random-destination-controller.js";
+import { getRandomDestination, resolveRegionBottomElevation } from "../../directional-teleport/controllers/random-destination-controller.js";
 import { shouldTeleport } from "../../directional-teleport/controllers/teleport-permission-controller.js";
 import { teleportTokenToRegion } from "../../directional-teleport/controllers/token-teleport-controller.js";
 import { PROMPT_MODES } from "../core/constants.js";
@@ -69,8 +69,8 @@ export function createElevatorStopRegionBehaviorType({
 				behavior: this,
 				event,
 				chooseStop: (context) => ElevatorStopRegionBehaviorType._chooseStop(context),
-				teleportToken: (token, destinationRegion, user) =>
-					ElevatorStopRegionBehaviorType._teleportToken(token, destinationRegion, user),
+				teleportToken: (token, destinationRegion, user, options) =>
+					ElevatorStopRegionBehaviorType._teleportToken(token, destinationRegion, user, options),
 				shouldTeleport: (token, destinationRegion, user) =>
 					ElevatorStopRegionBehaviorType._shouldTeleport(token, destinationRegion, user),
 				canvasAnimation: CanvasAnimation,
@@ -88,14 +88,18 @@ export function createElevatorStopRegionBehaviorType({
 			return chooseElevatorStop(context);
 		}
 
-		static async _teleportToken(originToken, destinationRegion, user) {
+		static async _teleportToken(originToken, destinationRegion, user, { panToToken = true } = {}) {
 			await teleportTokenToRegion(originToken, destinationRegion, user, {
-				getDestination: (region, token) => getRandomDestination(region, token),
+				getDestination: (region, token) => getRandomDestination(region, token, {
+					resolveElevation: resolveRegionBottomElevation,
+				}),
 				RegionObjectClass: CONFIG.Region.objectClass,
 				TokenObjectClass: CONFIG.Token.objectClass,
 				TokenDocumentImplementation: TokenDocument.implementation,
 				combats: game.combats,
 				socket: game.socket,
+				panToToken,
+				canvas,
 			});
 		}
 	};

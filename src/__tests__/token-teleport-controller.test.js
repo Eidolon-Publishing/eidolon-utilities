@@ -30,6 +30,35 @@ describe("directional teleport token controller", () => {
     });
   });
 
+  it("optionally pans to the destination token without changing zoom", async () => {
+    const scene = { id: "scene-a", grid: { size: 100 } };
+    const destination = { x: 200, y: 300, elevation: 3 };
+    const canvas = { animatePan: vi.fn(() => Promise.resolve()) };
+    const originToken = {
+      id: "token-a",
+      parent: scene,
+      width: 1,
+      height: 1,
+      object: { animationContexts: new Map() },
+      update: vi.fn(() => Promise.resolve())
+    };
+    const destinationRegion = {
+      parent: scene,
+      object: { id: "region-object" }
+    };
+
+    await teleportTokenToRegion(originToken, destinationRegion, { isSelf: true }, {
+      getDestination: vi.fn(() => destination),
+      panToToken: true,
+      canvas
+    });
+
+    expect(canvas.animatePan).toHaveBeenCalledWith({
+      x: 250,
+      y: 350
+    });
+  });
+
   it("creates a destination token, updates combatants, deletes origin, and views destination scene", async () => {
     const originScene = { id: "scene-a", isView: true };
     const destinationScene = {

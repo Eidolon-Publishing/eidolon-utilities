@@ -85,7 +85,9 @@ describe("elevator stop event controller", () => {
 			promptMode: "picker",
 			stops: [expect.objectContaining({ region: secondRegion })],
 		}));
-		expect(teleportToken).toHaveBeenCalledWith(token, secondRegion, user);
+		expect(teleportToken).toHaveBeenCalledWith(token, secondRegion, user, {
+			panToToken: true,
+		});
 	});
 
 	it("does not prompt when this client cannot execute the teleport", async () => {
@@ -129,5 +131,34 @@ describe("elevator stop event controller", () => {
 			stops: [expect.objectContaining({ region: roofRegion })],
 		}));
 		expect(chooseStop.mock.calls[0][0].stops).not.toContainEqual(expect.objectContaining({ region: secondRegion }));
+	});
+
+	it("passes explicit pan preference from the elevator choice to teleport", async () => {
+		const ground = makeScene({ id: "ground", name: "Ground", links: [{ label: "Second", target: "second" }] });
+		const second = makeScene({ id: "second", name: "Second" });
+		const originRegion = addStop(ground, { id: "ground-lift", order: 0 });
+		const secondRegion = addStop(second, { id: "second-lift", order: 20 });
+		const token = { object: null };
+		const user = { isSelf: true };
+		const teleportToken = vi.fn(() => Promise.resolve());
+
+		await handleElevatorStopEvent({
+			behavior: {
+				elevatorId: "main-lift",
+				parent: { parent: originRegion },
+			},
+			event: { data: { token }, user },
+			scenes: [ground, second],
+			chooseStop: vi.fn(() => Promise.resolve({
+				stop: { region: secondRegion },
+				panToToken: false,
+			})),
+			teleportToken,
+			shouldTeleport: vi.fn(() => true),
+		});
+
+		expect(teleportToken).toHaveBeenCalledWith(token, secondRegion, user, {
+			panToToken: false,
+		});
 	});
 });

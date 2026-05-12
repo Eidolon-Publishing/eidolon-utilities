@@ -87,8 +87,8 @@ function _manualTabActivation(app, tabId) {
  */
 export function escapeHTML(str) {
   if (typeof str !== "string") return "";
-  if (typeof foundry?.utils?.escapeHTML === "function") return foundry.utils.escapeHTML(str);
-  if (typeof Handlebars?.Utils?.escapeExpression === "function") return Handlebars.Utils.escapeExpression(str);
+  if (typeof globalThis.foundry?.utils?.escapeHTML === "function") return globalThis.foundry.utils.escapeHTML(str);
+  if (typeof globalThis.Handlebars?.Utils?.escapeExpression === "function") return globalThis.Handlebars.Utils.escapeExpression(str);
   return str.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#x27;");
 }
 

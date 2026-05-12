@@ -1,6 +1,6 @@
 {
   "name": "eidolon-utilities",
-  "version": "1.11.4",
+  "version": "1.11.6",
   "private": true,
   "type": "module",
   "scripts": {

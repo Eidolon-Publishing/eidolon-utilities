@@ -49,19 +49,31 @@ export async function handleElevatorStopEvent({
 	}
 
 	const promptMode = normalizePromptMode(behavior?.promptMode);
-	const destination = await chooseStop({
+	const choice = normalizeChoice(await chooseStop({
 		token,
 		originStop,
 		stops: executableDestinations,
 		promptMode,
-	});
+	}));
+	const destination = choice?.stop;
 	if (!destination) return { teleported: false, reason: "cancelled" };
 
-	await teleportToken(token, destination.region, user);
+	await teleportToken(token, destination.region, user, {
+		panToToken: choice.panToToken,
+	});
 	return {
 		teleported: true,
 		reason: "teleported",
 		destination,
+	};
+}
+
+function normalizeChoice(choice) {
+	if (!choice) return null;
+	if (choice.stop) return choice;
+	return {
+		stop: choice,
+		panToToken: true,
 	};
 }
 

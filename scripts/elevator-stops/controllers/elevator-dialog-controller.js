@@ -1,16 +1,20 @@
 import { PROMPT_MODES } from "../core/constants.js";
+import { chooseSelectOptionDialog } from "../../common/ui/select-option-dialog.js";
 
 export async function chooseElevatorStop({
 	token,
 	originStop,
 	stops,
 	promptMode = PROMPT_MODES.AUTO,
-	dialogClass = globalThis.Dialog,
+	chooseOptionDialog = chooseSelectOptionDialog,
 	confirmDialog,
 	i18n = globalThis.game?.i18n,
 } = {}) {
 	if (!Array.isArray(stops) || stops.length === 0) return null;
-	if (stops.length === 1 && promptMode === PROMPT_MODES.AUTO) return stops[0];
+	if (stops.length === 1 && promptMode === PROMPT_MODES.AUTO) return {
+		stop: stops[0],
+		panToToken: true,
+	};
 
 	if (stops.length === 1 && promptMode !== PROMPT_MODES.PICKER) {
 		const confirmed = await confirmElevatorStop({
@@ -20,14 +24,17 @@ export async function chooseElevatorStop({
 			confirmDialog,
 			i18n,
 		});
-		return confirmed ? stops[0] : null;
+		return confirmed ? {
+			stop: stops[0],
+			panToToken: true,
+		} : null;
 	}
 
 	return pickElevatorStop({
 		token,
 		originStop,
 		stops,
-		dialogClass,
+		chooseOptionDialog,
 		i18n,
 	});
 }
@@ -51,59 +58,44 @@ async function confirmElevatorStop({ token, originStop, stop, confirmDialog, i18
 	});
 }
 
-function pickElevatorStop({ token, originStop, stops, dialogClass, i18n }) {
-	if (typeof dialogClass !== "function") return Promise.resolve(null);
-
+async function pickElevatorStop({ token, originStop, stops, chooseOptionDialog, i18n }) {
 	const elevatorName = originStop?.elevatorName || stops.find((stop) => stop.elevatorName)?.elevatorName || localize(i18n, "EIDUTIL.elevatorStop.DefaultElevatorName", "Elevator");
-	const options = stops
-		.map((stop, index) => {
-			const label = stop.scene?.name && stop.scene.name !== stop.stopLabel
-				? `${stop.stopLabel} — ${stop.scene.name}`
-				: stop.stopLabel;
-			return `<option value="${index}">${escapeHtml(label)}</option>`;
-		})
-		.join("");
 	const prompt = localizeFormat(i18n, "EIDUTIL.TYPES.elevatorStop.PickerPrompt", {
 		token: token?.name ?? localize(i18n, "EIDUTIL.elevatorStop.TokenFallback", "Token"),
 		elevator: elevatorName,
 	}, `Choose a destination for ${token?.name ?? "token"}.`);
 
-	return new Promise((resolve) => {
-		let settled = false;
-		const complete = (value) => {
-			if (settled) return;
-			settled = true;
-			resolve(value);
-		};
-
-		new dialogClass({
-			title: elevatorName,
-			content: `<form><p>${escapeHtml(prompt)}</p><div class="form-group"><label>${escapeHtml(localize(i18n, "EIDUTIL.TYPES.elevatorStop.FloorLabel", "Floor"))}</label><select name="stopIndex">${options}</select></div></form>`,
-			buttons: {
-				ok: {
-					icon: '<i class="fa-solid fa-elevator"></i>',
-					label: localize(i18n, "EIDUTIL.TYPES.elevatorStop.Go", "Go"),
-					callback: (html) => {
-						const root = html?.[0] ?? html;
-						const rawIndex = root?.querySelector?.('[name="stopIndex"]')?.value;
-						const index = Number(rawIndex);
-						complete(Number.isInteger(index) ? stops[index] ?? null : null);
-					},
-				},
-				cancel: {
-					icon: '<i class="fa-solid fa-xmark"></i>',
-					label: localize(i18n, "Cancel", "Cancel"),
-					callback: () => complete(null),
-				},
-			},
-			default: "ok",
-			close: () => complete(null),
-		}).render(true);
+	const choice = await chooseOptionDialog({
+		title: elevatorName,
+		prompt,
+		fieldLabel: localize(i18n, "EIDUTIL.TYPES.elevatorStop.FloorLabel", "Floor"),
+		options: stops.map((stop) => ({
+			label: stop.scene?.name && stop.scene.name !== stop.stopLabel
+				? `${stop.stopLabel} — ${stop.scene.name}`
+				: stop.stopLabel,
+			value: stop,
+		})),
+		checkboxes: [{
+			name: "panToToken",
+			label: localize(i18n, "EIDUTIL.TYPES.elevatorStop.PanToToken", "Center view on token"),
+			checked: true,
+		}],
+		chooseLabel: localize(i18n, "EIDUTIL.TYPES.elevatorStop.Go", "Go"),
+		cancelLabel: localize(i18n, "Cancel", "Cancel"),
+		chooseIconClass: "fa-solid fa-elevator",
+		cancelIconClass: "fa-solid fa-xmark",
+		returnDetails: true,
 	});
+	if (!choice) return null;
+	return {
+		stop: choice.value,
+		panToToken: choice.options?.panToToken !== false,
+	};
 }
 
 function localize(i18n, key, fallback) {
-	return i18n?.localize?.(key) ?? fallback;
+	const localized = i18n?.localize?.(key);
+	return localized && localized !== key ? localized : fallback;
 }
 
 function localizeFormat(i18n, key, data, fallback) {
