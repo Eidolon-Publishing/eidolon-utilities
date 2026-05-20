@@ -77,6 +77,8 @@ describe("elevator dialog controller", () => {
 		const second = makeStop("2nd Floor");
 		const third = makeStop("3rd Floor");
 		const form = {
+			nodeType: 1,
+			0: { value: "0" },
 			querySelector: (selector) => {
 				if (selector === '[name="choiceIndex"]') return { value: "1" };
 				if (selector === '[name="panToToken"]') return { checked: false };

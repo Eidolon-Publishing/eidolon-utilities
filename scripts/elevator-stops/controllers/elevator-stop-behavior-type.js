@@ -1,5 +1,5 @@
 import { getRandomDestination, resolveRegionBottomElevation } from "../../directional-teleport/controllers/random-destination-controller.js";
-import { getCanvasAnimationClass } from "../../common/foundry-compat.js";
+import { getCanvasAnimationClass, getTokenDocumentImplementation } from "../../common/foundry-compat.js";
 import { isForcedMovementEvent } from "../../common/movement-event.js";
 import { shouldTeleport } from "../../directional-teleport/controllers/teleport-permission-controller.js";
 import { teleportTokenToRegion } from "../../directional-teleport/controllers/token-teleport-controller.js";
@@ -97,7 +97,7 @@ export function createElevatorStopRegionBehaviorType({
 				}),
 				RegionObjectClass: CONFIG.Region.objectClass,
 				TokenObjectClass: CONFIG.Token.objectClass,
-				TokenDocumentImplementation: TokenDocument.implementation,
+				TokenDocumentImplementation: getTokenDocumentImplementation(),
 				combats: game.combats,
 				socket: game.socket,
 				panToToken,

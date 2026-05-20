@@ -1,11 +1,16 @@
 import { afterEach, describe, expect, it } from "vitest";
 
-import { getCanvasAnimationClass } from "../../scripts/common/foundry-compat.js";
+import {
+	getCanvasAnimationClass,
+	getTokenDocumentImplementation,
+} from "../../scripts/common/foundry-compat.js";
 
 afterEach(() => {
 	delete globalThis.game;
 	delete globalThis.foundry;
 	delete globalThis.CanvasAnimation;
+	delete globalThis.TokenDocument;
+	delete globalThis.CONFIG;
 });
 
 describe("foundry compatibility helpers", () => {
@@ -33,5 +38,29 @@ describe("foundry compatibility helpers", () => {
 		});
 
 		expect(getCanvasAnimationClass()).toBeUndefined();
+	});
+
+	it("uses the v12 token document implementation from CONFIG.Token.documentClass", () => {
+		const implementation = {};
+		globalThis.CONFIG = {
+			Token: {
+				documentClass: { implementation },
+			},
+		};
+
+		expect(getTokenDocumentImplementation()).toBe(implementation);
+	});
+
+	it("prefers the v13 global token document implementation", () => {
+		const globalImplementation = {};
+		const configImplementation = {};
+		globalThis.TokenDocument = { implementation: globalImplementation };
+		globalThis.CONFIG = {
+			Token: {
+				documentClass: { implementation: configImplementation },
+			},
+		};
+
+		expect(getTokenDocumentImplementation()).toBe(globalImplementation);
 	});
 });

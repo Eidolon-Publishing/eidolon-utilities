@@ -3,6 +3,12 @@ export function getCanvasAnimationClass() {
 		?? (isFoundryV13OrLater() ? undefined : globalThis.CanvasAnimation);
 }
 
+export function getTokenDocumentImplementation() {
+	return globalThis.TokenDocument?.implementation
+		?? globalThis.foundry?.documents?.TokenDocument?.implementation
+		?? globalThis.CONFIG?.Token?.documentClass?.implementation;
+}
+
 export function isFoundryV13OrLater() {
 	const version = globalThis.game?.version ?? globalThis.game?.release?.version;
 	const major = Number(String(version ?? "").split(".")[0]);

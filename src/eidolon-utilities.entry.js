@@ -14,6 +14,7 @@ import "../styles/scene-links.css";
 import "../styles/region-shapes.css";
 import "../styles/soft-light.css";
 import "../styles/directional-teleport.css";
+import "../styles/regional-sight-walls.css";
 
 // Feature modules - preserve existing load order
 import "../scripts/time-triggers/index.js";
@@ -34,6 +35,8 @@ import "../scripts/tile-interactions/index.js";
 import "../scripts/door-links/index.js";
 // Token occluders - wall-authored token-only visibility blockers
 import "../scripts/token-occluders/index.js";
+// Regional sight walls - real vision blockers gated by viewer-token region membership
+import "../scripts/regional-sight-walls/index.js";
 // Scene links - standalone, hooks into scene config for cross-scene navigation
 import "../scripts/scene-links/index.js";
 // Region shapes - standalone, drag & drop shapes between RegionConfig windows

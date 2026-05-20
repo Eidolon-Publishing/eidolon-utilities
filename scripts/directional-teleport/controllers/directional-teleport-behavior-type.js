@@ -4,7 +4,7 @@ import {
 	findExitSegment,
 	matchesDirection
 } from "../model/direction-matching.js";
-import { getCanvasAnimationClass } from "../../common/foundry-compat.js";
+import { getCanvasAnimationClass, getTokenDocumentImplementation } from "../../common/foundry-compat.js";
 import { isForcedMovementEvent } from "../../common/movement-event.js";
 import { shouldTeleport } from "./teleport-permission-controller.js";
 import { handleDirectionalTeleportEvent } from "./teleport-event-controller.js";
@@ -160,7 +160,7 @@ export function createDirectionalTeleportRegionBehaviorType({
 					DirectionalTeleportRegionBehaviorType._getRandomDestination(region, token),
 				RegionObjectClass: CONFIG.Region.objectClass,
 				TokenObjectClass: CONFIG.Token.objectClass,
-				TokenDocumentImplementation: TokenDocument.implementation,
+				TokenDocumentImplementation: getTokenDocumentImplementation(),
 				combats: game.combats,
 				socket: game.socket
 			});

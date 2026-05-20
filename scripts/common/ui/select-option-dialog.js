@@ -164,7 +164,7 @@ function normalizeCheckboxes(checkboxes) {
 }
 
 function readDialogResult(html, checkboxes) {
-  const root = html?.[0] ?? html;
+  const root = isDomElement(html) ? html : html?.[0] ?? html;
   const rawIndex = root?.querySelector?.('[name="choiceIndex"]')?.value;
   const index = Number(rawIndex);
   if (!Number.isInteger(index)) return CANCEL;
@@ -175,6 +175,10 @@ function readDialogResult(html, checkboxes) {
     ])
   );
   return { index, options };
+}
+
+function isDomElement(value) {
+  return value?.nodeType === 1;
 }
 
 function resolveDialogRoot({ event, button, dialog } = {}) {

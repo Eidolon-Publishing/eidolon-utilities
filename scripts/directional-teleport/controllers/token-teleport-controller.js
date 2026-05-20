@@ -1,3 +1,5 @@
+import { getTokenDocumentImplementation } from "../../common/foundry-compat.js";
+
 export async function teleportTokenToRegion(
 	originToken,
 	destinationRegion,
@@ -6,7 +8,7 @@ export async function teleportTokenToRegion(
 		getDestination,
 		RegionObjectClass = globalThis.CONFIG?.Region?.objectClass,
 		TokenObjectClass = globalThis.CONFIG?.Token?.objectClass,
-		TokenDocumentImplementation = globalThis.TokenDocument?.implementation,
+		TokenDocumentImplementation = getTokenDocumentImplementation(),
 		combats = globalThis.game?.combats ?? [],
 		socket = globalThis.game?.socket,
 		panToToken = false,
@@ -23,6 +25,9 @@ export async function teleportTokenToRegion(
 	if (originScene === destinationScene) {
 		destinationToken = originToken;
 	} else {
+		if (!TokenDocumentImplementation) {
+			throw new Error("Token document implementation is unavailable.");
+		}
 		const data = originToken.toObject();
 		delete data._id;
 		destinationToken = TokenDocumentImplementation.fromSource(data, { parent: destinationScene });

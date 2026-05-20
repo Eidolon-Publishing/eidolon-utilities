@@ -16,9 +16,11 @@ export function getRegionPickerDisplayLabel(uuid, { fromUuidSyncFn = globalThis.
 	}
 }
 
-export function buildRegionPickerInputHtml({ name, uuid = "", displayLabel = "", escape }) {
+export function buildRegionPickerInputHtml({ name, uuid = "", displayLabel = "", escape, disabled = false }) {
+	const nameAttribute = name ? ` name="${escape(name)}"` : "";
+	const disabledAttribute = disabled ? " disabled" : "";
 	return (
-		`<input type="hidden" name="${escape(name)}" value="${escape(uuid)}">` +
+		`<input type="hidden"${nameAttribute}${disabledAttribute} value="${escape(uuid)}">` +
 		`<input type="text" class="eidutil-region-search" placeholder="Search regions…" autocomplete="off"` +
 		` value="${escape(displayLabel)}">` +
 		`<input type="text" class="eidutil-region-uuid" placeholder="Paste UUID… (Scene.x.Region.y)" autocomplete="off"` +

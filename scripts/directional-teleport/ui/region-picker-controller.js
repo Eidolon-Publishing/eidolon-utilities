@@ -6,7 +6,8 @@ import {
 	resolveRegionUuid
 } from "../model/region-picker-index.js";
 
-export function activateRegionPicker(container, currentSceneId, currentSceneFolder) {
+export function activateRegionPicker(container, currentSceneId, currentSceneFolder, options = {}) {
+	const { onSelect = null, resetAfterSelect = false } = options;
 	const hidden = container.querySelector('input[type="hidden"]');
 	const search = container.querySelector(".eidutil-region-search");
 	const uuidInput = container.querySelector(".eidutil-region-uuid");
@@ -83,6 +84,16 @@ export function activateRegionPicker(container, currentSceneId, currentSceneFold
 		search.value = label;
 		if (clearBtn) clearBtn.style.display = uuid ? "" : "none";
 		dropdown.style.display = "none";
+
+		if (!uuid) return;
+		onSelect?.(uuid, label);
+		if (resetAfterSelect) {
+			hidden.value = "";
+			selectedLabel = "";
+			search.value = "";
+			uuidInput.value = "";
+			if (clearBtn) clearBtn.style.display = "none";
+		}
 	};
 
 	search.addEventListener("focus", () => {

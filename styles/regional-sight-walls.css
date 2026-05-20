@@ -1,0 +1,40 @@
+/* Regional Sight Wall — WallConfig multi-region picker.
+   Reuses the directional-teleport .eidutil-region-* and .eidutil-pill styles;
+   only the multi-select layout around them is defined here. */
+
+.eidolon-regional-sight-wall legend i {
+	margin-right: 4px;
+	opacity: 0.8;
+}
+
+.eidolon-regional-sight-wall .eidutil-rsw-regions {
+	flex-direction: column;
+	align-items: stretch;
+	gap: 6px;
+}
+
+.eidolon-regional-sight-wall .eidutil-rsw-regions > label {
+	flex: none;
+}
+
+.eidolon-regional-sight-wall .eidutil-rsw-disabled {
+	opacity: 0.5;
+}
+
+.eidutil-rsw-control {
+	display: flex;
+	flex-direction: column;
+	gap: 6px;
+}
+
+.eidutil-rsw-pills {
+	display: flex;
+	align-items: center;
+	flex-wrap: wrap;
+	gap: 4px;
+	min-height: 24px;
+}
+
+.eidutil-rsw-add .eidutil-region-picker {
+	flex: 1;
+}
