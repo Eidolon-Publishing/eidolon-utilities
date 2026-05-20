@@ -1,4 +1,6 @@
 import { getRandomDestination, resolveRegionBottomElevation } from "../../directional-teleport/controllers/random-destination-controller.js";
+import { getCanvasAnimationClass } from "../../common/foundry-compat.js";
+import { isForcedMovementEvent } from "../../common/movement-event.js";
 import { shouldTeleport } from "../../directional-teleport/controllers/teleport-permission-controller.js";
 import { teleportTokenToRegion } from "../../directional-teleport/controllers/token-teleport-controller.js";
 import { PROMPT_MODES } from "../core/constants.js";
@@ -59,8 +61,8 @@ export function createElevatorStopRegionBehaviorType({
 		};
 
 		static async _onTokenMoveIn(event) {
-			if (event.data.forced) return;
-			if (this.playersOnly && event.user?.isGM) return;
+			if (isForcedMovementEvent(event)) return;
+			if (getBehaviorSystem(this).playersOnly && event.user?.isGM) return;
 			await ElevatorStopRegionBehaviorType._handleElevatorStop.call(this, event);
 		}
 
@@ -73,7 +75,7 @@ export function createElevatorStopRegionBehaviorType({
 					ElevatorStopRegionBehaviorType._teleportToken(token, destinationRegion, user, options),
 				shouldTeleport: (token, destinationRegion, user) =>
 					ElevatorStopRegionBehaviorType._shouldTeleport(token, destinationRegion, user),
-				canvasAnimation: CanvasAnimation,
+				canvasAnimation: getCanvasAnimationClass(),
 				fromUuidSyncFn: fromUuidSync,
 				scenes: game.scenes,
 				logPrefix,
@@ -103,4 +105,8 @@ export function createElevatorStopRegionBehaviorType({
 			});
 		}
 	};
+}
+
+function getBehaviorSystem(behavior) {
+	return behavior?.system ?? behavior ?? {};
 }

@@ -1,3 +1,4 @@
+import { getCanvasAnimationClass } from "../../common/foundry-compat.js";
 import { PROMPT_MODES } from "../core/constants.js";
 import { getDestinationStops, getElevatorStops } from "../model/elevator-stop-index.js";
 
@@ -6,7 +7,7 @@ export async function handleElevatorStopEvent({
 	event,
 	scenes = globalThis.game?.scenes,
 	fromUuidSyncFn = globalThis.fromUuidSync,
-	canvasAnimation = globalThis.CanvasAnimation,
+	canvasAnimation = getCanvasAnimationClass(),
 	chooseStop,
 	teleportToken,
 	shouldTeleport,
@@ -14,7 +15,8 @@ export async function handleElevatorStopEvent({
 	logPrefix = "[eidolon-utilities] Elevator Stop:",
 } = {}) {
 	const originRegion = getOriginRegion(behavior, event);
-	const elevatorId = normalizeString(behavior?.elevatorId);
+	const behaviorSystem = getBehaviorSystem(behavior);
+	const elevatorId = normalizeString(behaviorSystem.elevatorId);
 	if (!originRegion || !elevatorId) return { teleported: false, reason: "invalid-origin" };
 
 	const token = event?.data?.token;
@@ -23,9 +25,9 @@ export async function handleElevatorStopEvent({
 		.find((stop) => stop.isOrigin) ?? {
 		region: originRegion,
 		elevatorId,
-		elevatorName: normalizeString(behavior?.elevatorName),
-		stopLabel: normalizeString(behavior?.stopLabel) || originRegion.parent?.name || "Current Floor",
-		stopOrder: Number(behavior?.stopOrder) || 0,
+		elevatorName: normalizeString(behaviorSystem.elevatorName),
+		stopLabel: normalizeString(behaviorSystem.stopLabel) || originRegion.parent?.name || "Current Floor",
+		stopOrder: Number(behaviorSystem.stopOrder) || 0,
 		scene: originRegion.parent,
 		isOrigin: true,
 	};
@@ -48,7 +50,7 @@ export async function handleElevatorStopEvent({
 		if (animation) await animation.promise;
 	}
 
-	const promptMode = normalizePromptMode(behavior?.promptMode);
+	const promptMode = normalizePromptMode(behaviorSystem.promptMode);
 	const choice = normalizeChoice(await chooseStop({
 		token,
 		originStop,
@@ -82,6 +84,10 @@ function getOriginRegion(behavior, event) {
 		?? event?.region
 		?? event?.data?.region
 		?? null;
+}
+
+function getBehaviorSystem(behavior) {
+	return behavior?.system ?? behavior ?? {};
 }
 
 function normalizePromptMode(value) {

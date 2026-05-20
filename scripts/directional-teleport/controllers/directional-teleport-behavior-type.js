@@ -4,6 +4,8 @@ import {
 	findExitSegment,
 	matchesDirection
 } from "../model/direction-matching.js";
+import { getCanvasAnimationClass } from "../../common/foundry-compat.js";
+import { isForcedMovementEvent } from "../../common/movement-event.js";
 import { shouldTeleport } from "./teleport-permission-controller.js";
 import { handleDirectionalTeleportEvent } from "./teleport-event-controller.js";
 import { getRandomDestination } from "./random-destination-controller.js";
@@ -67,7 +69,7 @@ export function createDirectionalTeleportRegionBehaviorType({
 		};
 
 		static async _onTokenMoveIn(event) {
-			if (this.event !== "enter" || !this.destination || event.data.forced) return;
+			if (this.event !== "enter" || !this.destination || isForcedMovementEvent(event)) return;
 			if (
 				!DirectionalTeleportRegionBehaviorType._matchesDirection(
 					event.data.segments,
@@ -80,7 +82,7 @@ export function createDirectionalTeleportRegionBehaviorType({
 		}
 
 		static async _onTokenMoveOut(event) {
-			if (this.event !== "exit" || !this.destination || event.data.forced) return;
+			if (this.event !== "exit" || !this.destination || isForcedMovementEvent(event)) return;
 			if (
 				!DirectionalTeleportRegionBehaviorType._matchesDirection(
 					event.data.segments,
@@ -116,7 +118,7 @@ export function createDirectionalTeleportRegionBehaviorType({
 				event,
 				fromUuidSyncFn: fromUuidSync,
 				RegionDocumentClass: RegionDocument,
-				canvasAnimation: CanvasAnimation,
+				canvasAnimation: getCanvasAnimationClass(),
 				confirmDialog: (token, destination) =>
 					DirectionalTeleportRegionBehaviorType._confirmDialog(token, destination),
 				teleportToken: (token, destination, user) =>

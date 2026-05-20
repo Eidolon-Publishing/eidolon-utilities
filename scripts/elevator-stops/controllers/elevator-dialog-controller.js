@@ -40,7 +40,8 @@ export async function chooseElevatorStop({
 }
 
 async function confirmElevatorStop({ token, originStop, stop, confirmDialog, i18n }) {
-	const confirm = confirmDialog ?? globalThis.foundry?.applications?.api?.DialogV2?.confirm;
+	const DialogV2 = globalThis.foundry?.applications?.api?.DialogV2;
+	const confirm = confirmDialog ?? DialogV2?.confirm;
 	if (typeof confirm !== "function") return true;
 
 	const elevatorName = stop.elevatorName || originStop?.elevatorName || localize(i18n, "EIDUTIL.elevatorStop.DefaultElevatorName", "Elevator");
@@ -51,7 +52,7 @@ async function confirmElevatorStop({ token, originStop, stop, confirmDialog, i18
 		scene: stop.scene?.name ?? "",
 	}, `Send ${token?.name ?? "token"} to ${stop.stopLabel}?`);
 
-	return confirm({
+	return confirm.call(confirmDialog ? undefined : DialogV2, {
 		window: { title: elevatorName },
 		content: `<p>${escapeHtml(content)}</p>`,
 		rejectClose: false,

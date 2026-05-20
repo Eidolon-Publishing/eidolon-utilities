@@ -90,6 +90,68 @@ describe("elevator stop event controller", () => {
 		});
 	});
 
+	it("reads v13 behavior values from the system object", async () => {
+		const ground = makeScene({ id: "ground", name: "Ground", links: [{ label: "Second", target: "second" }] });
+		const second = makeScene({ id: "second", name: "Second" });
+		const originRegion = addStop(ground, { id: "ground-lift", order: 0 });
+		const secondRegion = addStop(second, { id: "second-lift", order: 20 });
+		const token = { object: null };
+		const user = { isSelf: true };
+		const chooseStop = vi.fn(({ stops }) => Promise.resolve(stops[0]));
+		const teleportToken = vi.fn(() => Promise.resolve());
+
+		const result = await handleElevatorStopEvent({
+			behavior: {
+				system: {
+					elevatorId: "main-lift",
+					promptMode: "picker",
+				},
+				parent: { parent: originRegion },
+			},
+			event: { data: { token }, user },
+			scenes: [ground, second],
+			chooseStop,
+			teleportToken,
+			shouldTeleport: vi.fn(() => true),
+		});
+
+		expect(result.teleported).toBe(true);
+		expect(result.destination.region).toBe(secondRegion);
+		expect(chooseStop).toHaveBeenCalledWith(expect.objectContaining({
+			promptMode: "picker",
+			stops: [expect.objectContaining({ region: secondRegion })],
+		}));
+		expect(teleportToken).toHaveBeenCalledWith(token, secondRegion, user, {
+			panToToken: true,
+		});
+	});
+
+	it("honors v13 playersOnly from the system object", async () => {
+		globalThis.CONST ??= {
+			REGION_EVENTS: {
+				TOKEN_MOVE_IN: "tokenMoveIn",
+			},
+		};
+		const Behavior = (await import("../../scripts/elevator-stops/controllers/elevator-stop-behavior-type.js"))
+			.createElevatorStopRegionBehaviorType({
+				RegionBehaviorType: class {},
+				BooleanField: class {},
+				NumberField: class {},
+				StringField: class {},
+				logPrefix: "[test]",
+			});
+		const handle = vi.spyOn(Behavior, "_handleElevatorStop").mockResolvedValue();
+
+		await Behavior._onTokenMoveIn.call({
+			system: { playersOnly: true },
+		}, {
+			data: {},
+			user: { isGM: true },
+		});
+
+		expect(handle).not.toHaveBeenCalled();
+	});
+
 	it("does not prompt when this client cannot execute the teleport", async () => {
 		const ground = makeScene({ id: "ground", name: "Ground", links: [{ label: "Second", target: "second" }] });
 		const second = makeScene({ id: "second", name: "Second" });

@@ -76,7 +76,7 @@ async function chooseWithDialogV2({
         label: chooseLabel,
         icon: chooseIconClass,
         default: true,
-        callback: (event, button, html) => readDialogResult(html, checkboxes)
+        callback: (event, button, dialog) => readDialogResult(resolveDialogRoot({ event, button, dialog }), checkboxes)
       },
       {
         action: "cancel",
@@ -175,6 +175,14 @@ function readDialogResult(html, checkboxes) {
     ])
   );
   return { index, options };
+}
+
+function resolveDialogRoot({ event, button, dialog } = {}) {
+  return dialog?.element
+    ?? button?.form
+    ?? event?.currentTarget?.form
+    ?? event?.target?.form
+    ?? null;
 }
 
 function resolveChoice(choices, result, returnDetails) {

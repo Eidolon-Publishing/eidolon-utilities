@@ -32,18 +32,18 @@ function makeI18n() {
 }
 
 describe("elevator dialog controller", () => {
-	it("uses DialogV2 for multi-stop picker when legacy Dialog is unavailable", async () => {
+	it("uses the v13 DialogV2 instance to read the multi-stop picker form", async () => {
 		const second = makeStop("2nd Floor");
 		const third = makeStop("3rd Floor");
 		const wait = vi.fn(async (config) => {
 			const choose = config.buttons.find((button) => button.action === "choose");
-			return choose.callback({}, null, {
+			return choose.callback({}, null, { element: {
 				querySelector: (selector) => {
 					if (selector === '[name="choiceIndex"]') return { value: "1" };
 					if (selector === '[name="panToToken"]') return { checked: true };
 					return null;
 				},
-			});
+			} });
 		});
 
 		globalThis.Dialog = undefined;
@@ -71,6 +71,44 @@ describe("elevator dialog controller", () => {
 			window: { title: "Lift" },
 			rejectClose: false,
 		}));
+	});
+
+	it("uses the v13 DialogV2 button form when the dialog element is unavailable", async () => {
+		const second = makeStop("2nd Floor");
+		const third = makeStop("3rd Floor");
+		const form = {
+			querySelector: (selector) => {
+				if (selector === '[name="choiceIndex"]') return { value: "1" };
+				if (selector === '[name="panToToken"]') return { checked: false };
+				return null;
+			},
+		};
+		const wait = vi.fn(async (config) => {
+			const choose = config.buttons.find((button) => button.action === "choose");
+			return choose.callback({}, { form }, {});
+		});
+
+		globalThis.Dialog = undefined;
+		globalThis.foundry = {
+			applications: {
+				api: {
+					DialogV2: { wait },
+				},
+			},
+		};
+
+		const result = await chooseElevatorStop({
+			token: { name: "Test" },
+			originStop: makeStop("Ground Floor"),
+			stops: [second, third],
+			promptMode: "picker",
+			i18n: makeI18n(),
+		});
+
+		expect(result).toEqual({
+			stop: third,
+			panToToken: false,
+		});
 	});
 
 	it("returns null when the DialogV2 picker is closed", async () => {
