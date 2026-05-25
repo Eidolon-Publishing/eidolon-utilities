@@ -397,6 +397,85 @@ describe("wall criteria conversion", () => {
       })
     ).toEqual({ move: 20, sight: 10, sound: 5 });
   });
+
+  it("allows wall criteria to toggle supported Eidolon wall behavior flags", () => {
+    expect(
+      sanitizeWallConfigPayload({
+        move: 20,
+        flags: {
+          "eidolon-utilities": {
+            tokenOccluder: {
+              enabled: false,
+              gateByLinkedDoors: false
+            },
+            regionalSightWall: {
+              enabled: "yes",
+              regionUuids: ["Scene.abc.Region.def"]
+            },
+            unsupportedFeature: {
+              enabled: true
+            }
+          },
+          otherModule: {
+            anything: true
+          }
+        }
+      })
+    ).toEqual({
+      move: 20,
+      flags: {
+        "eidolon-utilities": {
+          tokenOccluder: { enabled: false },
+          regionalSightWall: { enabled: true }
+        }
+      }
+    });
+  });
+
+  it("converts wall behavior flag changes into criteria deltas", () => {
+    const state = {
+      base: {
+        move: 0,
+        flags: {
+          "eidolon-utilities": {
+            tokenOccluder: { enabled: true },
+            regionalSightWall: { enabled: true }
+          }
+        }
+      },
+      mappings: [
+        {
+          id: "map-1",
+          categories: { variant: "Empty" },
+          config: {
+            move: 20,
+            flags: {
+              "eidolon-utilities": {
+                tokenOccluder: { enabled: false },
+                regionalSightWall: { enabled: false }
+              }
+            }
+          }
+        }
+      ]
+    };
+
+    const presets = convertWallCriteriaStateToPresets(state);
+    expect(presets.rules).toEqual([
+      {
+        criteria: { variant: "Empty" },
+        delta: {
+          move: 20,
+          flags: {
+            "eidolon-utilities": {
+              tokenOccluder: { enabled: false },
+              regionalSightWall: { enabled: false }
+            }
+          }
+        }
+      }
+    ]);
+  });
 });
 
 describe("criteria engine performance guards", () => {

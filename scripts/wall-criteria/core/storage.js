@@ -126,7 +126,7 @@ export function sanitizeWallConfigPayload(payload) {
 	const duplicated = duplicateData(payload);
 	if (!duplicated || typeof duplicated !== "object") return null;
 
-	const ALLOWED_KEYS = new Set(["door", "ds", "dir", "light", "move", "sight", "sound", "threshold"]);
+	const ALLOWED_KEYS = new Set(["door", "ds", "dir", "light", "move", "sight", "sound", "threshold", "flags"]);
 	for (const key of Object.keys(duplicated)) {
 		if (!ALLOWED_KEYS.has(key)) {
 			delete duplicated[key];
@@ -147,7 +147,35 @@ export function sanitizeWallConfigPayload(payload) {
 		delete duplicated.threshold;
 	}
 
+	if ("flags" in duplicated) {
+		const flags = sanitizeWallCriteriaFlags(duplicated.flags);
+		if (flags) duplicated.flags = flags;
+		else delete duplicated.flags;
+	}
+
 	return Object.keys(duplicated).length > 0 ? duplicated : null;
+}
+
+function sanitizeWallCriteriaFlags(flags) {
+	if (!isPlainObject(flags)) return null;
+
+	const eidolonFlags = flags[MODULE_ID];
+	if (!isPlainObject(eidolonFlags)) return null;
+
+	const sanitizedEidolonFlags = {};
+	const tokenOccluder = sanitizeEnabledFlag(eidolonFlags.tokenOccluder);
+	if (tokenOccluder) sanitizedEidolonFlags.tokenOccluder = tokenOccluder;
+
+	const regionalSightWall = sanitizeEnabledFlag(eidolonFlags.regionalSightWall);
+	if (regionalSightWall) sanitizedEidolonFlags.regionalSightWall = regionalSightWall;
+
+	if (Object.keys(sanitizedEidolonFlags).length === 0) return null;
+	return { [MODULE_ID]: sanitizedEidolonFlags };
+}
+
+function sanitizeEnabledFlag(config) {
+	if (!isPlainObject(config) || !("enabled" in config)) return null;
+	return { enabled: Boolean(config.enabled) };
 }
 
 function sanitizeCriteriaMappingEntry(entry) {

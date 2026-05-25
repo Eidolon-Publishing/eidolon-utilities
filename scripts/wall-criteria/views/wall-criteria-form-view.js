@@ -12,8 +12,29 @@ export function captureWallFormConfig(form, persistedWall) {
 		move: formData.move ?? fallback.move,
 		sight: formData.sight ?? fallback.sight,
 		sound: formData.sound ?? fallback.sound,
-		threshold: formData.threshold ?? fallback.threshold
+		threshold: formData.threshold ?? fallback.threshold,
+		flags: captureWallCriteriaFlags(formData, fallback)
 	});
+}
+
+function captureWallCriteriaFlags(formData, fallback) {
+	const formEidolonFlags = formData?.flags?.["eidolon-utilities"] ?? {};
+	const fallbackEidolonFlags = fallback?.flags?.["eidolon-utilities"] ?? {};
+
+	return {
+		"eidolon-utilities": {
+			tokenOccluder: {
+				enabled: formEidolonFlags.tokenOccluder?.enabled
+					?? fallbackEidolonFlags.tokenOccluder?.enabled
+					?? false
+			},
+			regionalSightWall: {
+				enabled: formEidolonFlags.regionalSightWall?.enabled
+					?? fallbackEidolonFlags.regionalSightWall?.enabled
+					?? false
+			}
+		}
+	};
 }
 
 export function applyWallConfigToForm(form, config) {
