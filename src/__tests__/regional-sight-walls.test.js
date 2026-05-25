@@ -8,10 +8,14 @@ import {
 } from "../../scripts/regional-sight-walls/core/flag-utils.js";
 import { isTokenInsideAnyRegion, isTokenInsideRegion } from "../../scripts/regional-sight-walls/core/region-membership.js";
 import {
+	getRegionalSightWallRuntimeConfig,
 	isSightPolygon,
 	patchRegionalSightWalls,
+	patchLevelsRegionalSightWalls,
+	resolveViewerTokenFromLevelsOptions,
 	resolveViewerTokenFromPolygon,
 	resolveWallDocumentFromEdge,
+	shouldIgnoreRegionalSightWallForLevels,
 	shouldIncludeRegionalSightWallEdge
 } from "../../scripts/regional-sight-walls/core/runtime.js";
 
@@ -19,6 +23,12 @@ describe("regional sight wall flag utilities", () => {
 	it("normalizes region UUID lists from arrays and comma-separated strings", () => {
 		expect(normalizeRegionUuids([" a ", "", "b", "a"])).toEqual(["a", "b"]);
 		expect(normalizeRegionUuids("a, b,,a")).toEqual(["a", "b"]);
+	});
+
+	it("throws on nested form values instead of silently repairing them", () => {
+		expect(() => normalizeRegionUuids(["", ["Scene.a.Region.r1", "Scene.a.Region.r2"]])).toThrow(
+			"Regional sight wall regionUuids must be a flat string array."
+		);
 	});
 
 	it("reads normalized wall config", () => {
@@ -112,6 +122,14 @@ describe("regional sight wall runtime", () => {
 		expect(resolveViewerTokenFromPolygon({ source: { object: token } })).toBe(token);
 	});
 
+	it("resolves viewer tokens from Levels sight collision options", () => {
+		const token = { document: { id: "token-a" } };
+
+		expect(resolveViewerTokenFromLevelsOptions({ source: token })).toBe(token);
+		expect(resolveViewerTokenFromLevelsOptions({ source: { object: token } })).toBe(token);
+		expect(resolveViewerTokenFromLevelsOptions({ sourcePolygon: { config: { source: { object: token } } } })).toBe(token);
+	});
+
 	it("resolves wall documents from edge objects", () => {
 		const document = { id: "wall-a" };
 
@@ -194,6 +212,118 @@ describe("regional sight wall runtime", () => {
 		});
 
 		expect(result).toBe(false);
+	});
+
+	it("fails closed without throwing when runtime sees malformed regional sight wall data", () => {
+		const wallDoc = {
+			id: "wall-a",
+			getFlag: () => ({ enabled: true, regionUuids: ["", ["Scene.a.Region.r1"]] }),
+		};
+		const edge = { object: { document: wallDoc } };
+		globalThis.ui = { notifications: { error: vi.fn() } };
+
+		expect(getRegionalSightWallRuntimeConfig(wallDoc)).toBe(null);
+		expect(shouldIncludeRegionalSightWallEdge({
+			polygon: { config: { type: "sight", source: { object: { document: { id: "token-a" } } } } },
+			edge,
+		})).toBe(true);
+		expect(shouldIgnoreRegionalSightWallForLevels({
+			wall: { document: wallDoc },
+			collisionType: 0,
+			options: { source: { document: { id: "token-a" } } },
+		})).toBe(false);
+
+		delete globalThis.ui;
+	});
+
+	it("makes Levels ignore configured regional sight walls when the viewer is outside configured regions", () => {
+		const token = { x: 0, y: 0, w: 10, h: 10, document: { id: "token-a", elevation: 0 } };
+		const wallDoc = {
+			id: "wall-a",
+			getFlag: () => ({ enabled: true, regionUuids: ["Scene.a.Region.r1"] }),
+		};
+		const region = {
+			object: {
+				polygonTree: { testPoint: () => false },
+			}
+		};
+
+		const result = shouldIgnoreRegionalSightWallForLevels({
+			wall: { document: wallDoc },
+			collisionType: 0,
+			options: { source: token },
+			fromUuidSyncFn: () => region,
+			cache: new WeakMap(),
+		});
+
+		expect(result).toBe(true);
+	});
+
+	it("keeps Levels configured regional sight walls when the viewer is inside configured regions", () => {
+		const scene = {};
+		const token = { x: 0, y: 0, w: 10, h: 10, document: { id: "token-a", parent: scene, elevation: 0 } };
+		const wallDoc = {
+			id: "wall-a",
+			getFlag: () => ({ enabled: true, regionUuids: ["Scene.a.Region.r1"] }),
+		};
+		const region = {
+			parent: scene,
+			object: {
+				polygonTree: { testPoint: () => true },
+			}
+		};
+
+		const result = shouldIgnoreRegionalSightWallForLevels({
+			wall: { document: wallDoc },
+			collisionType: 0,
+			options: { source: { object: token } },
+			fromUuidSyncFn: () => region,
+			cache: new WeakMap(),
+		});
+
+		expect(result).toBe(false);
+	});
+
+	it("does not apply Levels regional sight logic to non-sight collisions", () => {
+		const wallDoc = {
+			id: "wall-a",
+			getFlag: () => ({ enabled: true, regionUuids: ["Scene.a.Region.r1"] }),
+		};
+
+		expect(shouldIgnoreRegionalSightWallForLevels({
+			wall: { document: wallDoc },
+			collisionType: 1,
+		})).toBe(false);
+	});
+
+	it("patches Levels sight collision wall ignore checks", () => {
+		const originalShouldIgnoreWall = vi.fn(() => false);
+		const handler = { shouldIgnoreWall: originalShouldIgnoreWall };
+		const token = { x: 0, y: 0, w: 10, h: 10, document: { id: "token-a", elevation: 0 } };
+		const wallDoc = {
+			id: "wall-a",
+			getFlag: () => ({ enabled: true, regionUuids: ["Scene.a.Region.r1"] }),
+		};
+		const region = {
+			object: {
+				polygonTree: { testPoint: () => false },
+			}
+		};
+		globalThis.CONFIG = {
+			Levels: {
+				handlers: {
+					SightHandler: handler,
+				},
+			},
+		};
+		globalThis.fromUuidSync = vi.fn(() => region);
+
+		expect(patchLevelsRegionalSightWalls()).toBe(true);
+		expect(handler.shouldIgnoreWall({ document: wallDoc }, 0, { source: token }, { object: { document: wallDoc } })).toBe(true);
+		expect(originalShouldIgnoreWall).toHaveBeenCalled();
+
+		delete globalThis.CONFIG;
+		delete globalThis.fromUuidSync;
 	});
 
 	it("patches ClockwiseSweepPolygon edge inclusion", () => {

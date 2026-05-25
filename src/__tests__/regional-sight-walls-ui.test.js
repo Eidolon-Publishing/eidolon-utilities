@@ -52,7 +52,7 @@ describe("regional sight wall multi-select view", () => {
 		});
 
 		expect(html).toContain('name="flags.eidolon-utilities.regionalSightWall.regionUuids"');
-		expect(html).toContain('<input type="hidden" name="flags.eidolon-utilities.regionalSightWall.regionUuids" value="">');
+		expect(html).not.toContain('class="eidutil-rsw-empty"');
 		expect(html).toContain("multiple");
 		expect(html).toContain('<option value="Scene.a.Region.r1" selected>Cavern Mouth — Dungeon</option>');
 		expect(html).toContain('<option value="Scene.a.Region.r2" selected>Watchtower — Keep</option>');
@@ -65,7 +65,7 @@ describe("regional sight wall multi-select view", () => {
 		});
 
 		expect(html).toContain('name="flags.eidolon-utilities.regionalSightWall.regionUuids"');
-		expect(html).toContain('<input type="hidden" name="flags.eidolon-utilities.regionalSightWall.regionUuids" value="">');
+		expect(html).toContain('<input type="hidden" class="eidutil-rsw-empty" name="flags.eidolon-utilities.regionalSightWall.regionUuids" value="">');
 		expect(html).toContain("multiple");
 		expect(html).not.toContain("<option");
 	});

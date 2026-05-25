@@ -22,13 +22,26 @@ export function activateRegionMultiSelect(container, { currentSceneId, currentSc
 	const currentUuids = () => [...pillBox.querySelectorAll(".eidutil-pill")].map((pill) => pill.dataset.uuid);
 
 	const syncHiddenSelect = () => {
-		const options = currentUuids().map((uuid) => {
+		const uuids = currentUuids();
+		const options = uuids.map((uuid) => {
 			const option = document.createElement("option");
 			option.value = uuid;
 			option.selected = true;
 			return option;
 		});
 		hiddenSelect.replaceChildren(...options);
+
+		const existingFallback = container.querySelector(".eidutil-rsw-empty");
+		if (uuids.length === 0 && !existingFallback) {
+			const fallback = document.createElement("input");
+			fallback.type = "hidden";
+			fallback.className = "eidutil-rsw-empty";
+			fallback.name = hiddenSelect.name;
+			fallback.value = "";
+			container.insertBefore(fallback, hiddenSelect);
+		} else if (uuids.length > 0) {
+			existingFallback?.remove();
+		}
 	};
 
 	const updateHint = () => {

@@ -4,11 +4,13 @@ import { isTokenInsideAnyRegion } from "./region-membership.js";
 
 const MODULE_ID = "eidolon-utilities";
 const PATCH = Symbol("eidolonRegionalSightWallsPatch");
+const LEVELS_PATCH = Symbol("eidolonRegionalSightWallsLevelsPatch");
 const logger = createLogger("regional-sight-walls");
 
 let debugEnabled = false;
 let edgeCheckCount = 0;
 let membershipCache = new WeakMap();
+const reportedInvalidWallConfigs = new Set();
 
 export function refreshRegionalSightWalls() {
 	clearRegionalSightWallCache();
@@ -44,23 +46,74 @@ export function patchRegionalSightWalls() {
 	const PolygonClass = getClockwiseSweepPolygonClass();
 	const proto = PolygonClass?.prototype;
 	if (!proto || typeof proto._testEdgeInclusion !== "function") return false;
-	if (proto[PATCH]) return true;
 
-	const original = proto._testEdgeInclusion;
-	proto._testEdgeInclusion = function patchedRegionalSightWallEdgeInclusion(edge, edgeTypes, ...args) {
-		const included = original.call(this, edge, edgeTypes, ...args);
-		if (!included) return included;
-		return shouldIncludeRegionalSightWallEdge({
-			polygon: this,
-			edge,
-			edgeTypes,
-			coreIncluded: included,
-		}) ? included : false;
+	if (!proto[PATCH]) {
+		const original = proto._testEdgeInclusion;
+		proto._testEdgeInclusion = function patchedRegionalSightWallEdgeInclusion(edge, edgeTypes, ...args) {
+			const included = original.call(this, edge, edgeTypes, ...args);
+			if (!included) return included;
+			return shouldIncludeRegionalSightWallEdge({
+				polygon: this,
+				edge,
+				edgeTypes,
+				coreIncluded: included,
+			}) ? included : false;
+		};
+
+		proto[PATCH] = { original };
+		logger.debug("Patched ClockwiseSweepPolygon._testEdgeInclusion.");
+	}
+
+	patchLevelsRegionalSightWalls();
+	return true;
+}
+
+export function patchLevelsRegionalSightWalls() {
+	const handler = globalThis.CONFIG?.Levels?.handlers?.SightHandler;
+	if (!handler || typeof handler.shouldIgnoreWall !== "function") return false;
+	if (handler[LEVELS_PATCH]) return true;
+
+	const original = handler.shouldIgnoreWall;
+	handler.shouldIgnoreWall = function patchedLevelsRegionalSightWallIgnore(wall, collisionType, options, edge, ...args) {
+		const ignored = original.call(this, wall, collisionType, options, edge, ...args);
+		if (ignored) return ignored;
+		if (shouldIgnoreRegionalSightWallForLevels({ wall, collisionType, options, edge })) return true;
+		return ignored;
 	};
 
-	proto[PATCH] = { original };
-	logger.debug("Patched ClockwiseSweepPolygon._testEdgeInclusion.");
+	handler[LEVELS_PATCH] = { original };
+	logger.debug("Patched Levels SightHandler.shouldIgnoreWall.");
 	return true;
+}
+
+export function shouldIgnoreRegionalSightWallForLevels({
+	wall,
+	collisionType,
+	options = {},
+	edge = null,
+	fromUuidSyncFn = globalThis.fromUuidSync,
+	cache = membershipCache,
+} = {}) {
+	if (!isLevelsSightCollision(collisionType)) return false;
+
+	const wallDoc = resolveWallDocumentFromEdge(edge) ?? wall?.document ?? wall ?? null;
+	const runtimeConfig = getRegionalSightWallRuntimeConfig(wallDoc);
+	if (!runtimeConfig?.configured) return false;
+
+	const token = resolveViewerTokenFromLevelsOptions(options);
+	const config = runtimeConfig.config;
+	const viewerInRegion = isTokenInsideAnyRegion(token, config.regionUuids, { fromUuidSyncFn, cache });
+
+	if (debugEnabled) {
+		logger.debug("Levels regional sight wall check.", {
+			wallId: wallDoc?.id ?? wallDoc?._id ?? edge?.id ?? null,
+			viewerTokenId: token?.document?.id ?? token?.id ?? null,
+			viewerInRegion,
+			regionUuids: config.regionUuids,
+		});
+	}
+
+	return !viewerInRegion;
 }
 
 export function shouldIncludeRegionalSightWallEdge({
@@ -76,9 +129,10 @@ export function shouldIncludeRegionalSightWallEdge({
 	if (!isSightPolygon(polygon, edgeTypes)) return true;
 
 	const wallDoc = resolveWallDocumentFromEdge(edge);
-	if (!isRegionalSightWallConfigured(wallDoc)) return true;
+	const runtimeConfig = getRegionalSightWallRuntimeConfig(wallDoc);
+	if (!runtimeConfig?.configured) return true;
 
-	const config = getRegionalSightWallConfig(wallDoc);
+	const config = runtimeConfig.config;
 	const token = resolveViewerTokenFromPolygon(polygon);
 	const viewerInRegion = isTokenInsideAnyRegion(token, config.regionUuids, { fromUuidSyncFn, cache });
 
@@ -96,6 +150,17 @@ export function shouldIncludeRegionalSightWallEdge({
 
 export function resolveViewerTokenFromPolygon(polygon) {
 	const source = polygon?.config?.source ?? polygon?.source ?? null;
+	const object = source?.object ?? source?.token ?? source;
+	if (object?.document) return object;
+	if (object?.object?.document) return object.object;
+	return null;
+}
+
+export function resolveViewerTokenFromLevelsOptions(options = {}) {
+	const source = options?.sourcePolygon?.config?.source
+		?? options?.sourcePolygon?.source
+		?? options?.source
+		?? null;
 	const object = source?.object ?? source?.token ?? source;
 	if (object?.document) return object;
 	if (object?.object?.document) return object.object;
@@ -125,7 +190,30 @@ export function isSightPolygon(polygon, edgeTypes = null) {
 }
 
 export function getConfiguredRegionalSightWalls() {
-	return (canvas?.walls?.placeables ?? []).filter((wall) => isRegionalSightWallConfigured(wall.document));
+	return (canvas?.walls?.placeables ?? []).filter((wall) => Boolean(getRegionalSightWallRuntimeConfig(wall.document)?.configured));
+}
+
+export function getRegionalSightWallRuntimeConfig(wallDoc) {
+	try {
+		const config = getRegionalSightWallConfig(wallDoc);
+		return {
+			config,
+			configured: config.enabled && config.regionUuids.length > 0,
+		};
+	} catch (error) {
+		reportInvalidRegionalSightWallConfig(wallDoc, error);
+		return null;
+	}
+}
+
+function reportInvalidRegionalSightWallConfig(wallDoc, error) {
+	const wallId = wallDoc?.uuid ?? wallDoc?.id ?? wallDoc?._id ?? "unknown-wall";
+	if (reportedInvalidWallConfigs.has(wallId)) return;
+	reportedInvalidWallConfigs.add(wallId);
+
+	const message = `Invalid regional sight wall config on ${wallId}; treating it as a normal wall until the flag data is fixed.`;
+	logger.error(message, error);
+	ui?.notifications?.error?.(message);
 }
 
 function isEdgeTypeActive(value) {
@@ -133,6 +221,10 @@ function isEdgeTypeActive(value) {
 	if (typeof value === "number") return value > 0;
 	if (typeof value === "object" && "mode" in value) return Number(value.mode) > 0;
 	return Boolean(value);
+}
+
+function isLevelsSightCollision(collisionType) {
+	return collisionType === 0 || collisionType === "sight";
 }
 
 function getClockwiseSweepPolygonClass() {

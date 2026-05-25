@@ -61,6 +61,9 @@ export function normalizeRegionUuids(value) {
 	const seen = new Set();
 	const uuids = [];
 	for (const entry of values) {
+		if (Array.isArray(entry)) {
+			throw new TypeError("Regional sight wall regionUuids must be a flat string array.");
+		}
 		const uuid = String(entry ?? "").trim();
 		if (!uuid || seen.has(uuid)) continue;
 		seen.add(uuid);

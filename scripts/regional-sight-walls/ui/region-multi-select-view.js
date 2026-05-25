@@ -46,8 +46,11 @@ export function buildHiddenRegionSelectHtml({ name, entries = [], escape = defau
 	const options = entries
 		.map((entry) => `<option value="${escape(entry.uuid)}" selected>${escape(entry.label || entry.uuid)}</option>`)
 		.join("");
+	const emptyFallback = entries.length === 0
+		? `<input type="hidden" class="eidutil-rsw-empty" name="${escape(name)}" value="">`
+		: "";
 	return (
-		`<input type="hidden" name="${escape(name)}" value="">` +
+		emptyFallback +
 		`<select class="eidutil-rsw-uuids" name="${escape(name)}" multiple style="display:none">${options}</select>`
 	);
 }
