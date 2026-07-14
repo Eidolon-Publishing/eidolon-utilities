@@ -1,8 +1,9 @@
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
   sanitizeCriteria,
   sanitizeCriterion,
-  sanitizeSceneCriteriaState
+  sanitizeSceneCriteriaState,
+  setSceneCriteria
 } from "../../scripts/scene-criteria/core/storage.js";
 
 beforeEach(() => {
@@ -76,5 +77,51 @@ describe("sanitizeSceneCriteriaState", () => {
     );
 
     expect(state).toEqual({ mood: "Night", weather: "Clear" });
+  });
+});
+
+describe("setSceneCriteria", () => {
+  it("deletes raw state keys for criteria that were removed or renamed", async () => {
+    const rawState = {
+      mood: "Night",
+      lights: "Lit",
+      effect: "Fog",
+      variant: "Standard",
+      nolights: "Off"
+    };
+    const update = vi.fn(async (changes) => {
+      const statePatch = changes["flags.eidolon-utilities.state"];
+      for (const [key, value] of Object.entries(statePatch)) {
+        if (key.startsWith("-=")) {
+          delete rawState[key.slice(2)];
+        } else {
+          rawState[key] = value;
+        }
+      }
+    });
+    const scene = {
+      getFlag: (_moduleId, key) => key === "state" ? rawState : undefined,
+      update
+    };
+
+    await setSceneCriteria(scene, [
+      { key: "mood", label: "Mood", values: ["Day", "Night"], default: "Day" },
+      { key: "lights", label: "Lights", values: ["Lit", "Dark"], default: "Lit" },
+      { key: "effect", label: "Effect", values: ["None", "Fog"], default: "None" }
+    ]);
+
+    expect(rawState).toEqual({ mood: "Night", lights: "Lit", effect: "Fog" });
+    expect(update).toHaveBeenCalledWith(
+      expect.objectContaining({
+        "flags.eidolon-utilities.state": {
+          mood: "Night",
+          lights: "Lit",
+          effect: "Fog",
+          "-=variant": null,
+          "-=nolights": null
+        }
+      }),
+      {}
+    );
   });
 });

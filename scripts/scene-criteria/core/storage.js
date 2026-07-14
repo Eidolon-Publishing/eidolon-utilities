@@ -20,14 +20,20 @@ export function getSceneCriteria(scene) {
 export async function setSceneCriteria(scene, criteria, updateOptions = {}) {
   if (!scene?.update) return;
   const sanitized = sanitizeCriteria(criteria);
-  const currentState = sanitizeSceneCriteriaState(
-    duplicateData(scene?.getFlag?.(MODULE_ID, FLAG_SCENE_STATE) ?? {}),
-    sanitized
-  );
+  const storedState = duplicateData(scene?.getFlag?.(MODULE_ID, FLAG_SCENE_STATE) ?? {});
+  const currentState = sanitizeSceneCriteriaState(storedState, sanitized);
+  const stateUpdate = { ...currentState };
+  for (const staleKey of Object.keys(storedState)) {
+    if (!Object.hasOwn(currentState, staleKey)) {
+      stateUpdate[`-=${staleKey}`] = null;
+    }
+  }
   await scene.update({
     [`flags.${MODULE_ID}.${FLAG_SCENE_CRITERIA}`]: sanitized,
     [`flags.${MODULE_ID}.${FLAG_SCENE_CRITERIA_VERSION}`]: CURRENT_SCENE_CRITERIA_VERSION,
-    [`flags.${MODULE_ID}.${FLAG_SCENE_STATE}`]: currentState
+    // Foundry deep-merges parent objects. Its `-=key` syntax is therefore required
+    // to remove state members whose criteria were deleted or renamed.
+    [`flags.${MODULE_ID}.${FLAG_SCENE_STATE}`]: stateUpdate
   }, updateOptions);
 }
 
