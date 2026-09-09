@@ -110,3 +110,7 @@ See `CONTRIBUTING.md` for a concise contributor checklist and CI tier overview.
 - `helpers/foundry-auth.mjs`: login + role storage-state bootstrap utilities.
 - `helpers/session-assertions.mjs`: session sanity assertions (ready + role checks).
 - `helpers/criteria-engine.mjs`: module API helpers for applying/reading criteria state.
+
+## Teleport runtime matrix
+
+See `docs/native-level-teleport.md` for the explicit v12/v13/v14 transport and movement-event probes, host isolation requirements and their qualification scope.

@@ -92,6 +92,7 @@ export function createElevatorStopRegionBehaviorType({
 
 		static async _teleportToken(originToken, destinationRegion, user, { panToToken = true } = {}) {
 			await teleportTokenToRegion(originToken, destinationRegion, user, {
+				elevationMode: "bottom",
 				getDestination: (region, token) => getRandomDestination(region, token, {
 					resolveElevation: resolveRegionBottomElevation,
 				}),
