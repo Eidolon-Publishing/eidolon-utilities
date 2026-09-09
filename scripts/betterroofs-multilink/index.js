@@ -9,6 +9,7 @@
  * fade when entering either building A or building B.
  */
 
+import { installNativeLinkedOcclusion } from "./core/native-linked-occlusion.js";
 import { createHookRegistrationGuard } from "../common/foundry/hook-registration.js";
 import { createLogger } from "../common/observability/logger.js";
 
@@ -17,6 +18,10 @@ const hookRegistration = createHookRegistrationGuard("betterroofs-multilink", { 
 
 hookRegistration.run(() => {
 	Hooks.on("init", () => {
+		if (Number.parseInt(game.version, 10) === 14) {
+			installNativeLinkedOcclusion();
+			return;
+		}
 		const br = game.modules.get("betterroofs");
 		if (!br?.active) return;
 
