@@ -9,6 +9,37 @@ import { mergeShapes } from "../core/merge-shapes.js";
 import GlobalVisibilityApplication from "./GlobalVisibilityApplication.js";
 import OverlapResolverApplication from "./OverlapResolverApplication.js";
 
+const SHAPE_COORDINATE_TOLERANCE = 0.01;
+
+function numericValuesEqual(left, right, tolerance = SHAPE_COORDINATE_TOLERANCE) {
+	return Math.abs(Number(left ?? 0) - Number(right ?? 0)) <= tolerance;
+}
+
+function pointArraysEqual(left, right) {
+	if (!Array.isArray(left) || !Array.isArray(right)) return left === right;
+	if (left.length !== right.length) return false;
+	return left.every((value, index) => numericValuesEqual(value, right[index]));
+}
+
+function shapesEqual(left, right) {
+	if (!left || !right) return left === right;
+	if (left.type !== right.type) return false;
+	if (Boolean(left.hole) !== Boolean(right.hole)) return false;
+
+	if (left.type === "polygon") return pointArraysEqual(left.points, right.points);
+
+	for (const key of ["x", "y", "width", "height", "radius", "rotation"]) {
+		if (!numericValuesEqual(left[key], right[key])) return false;
+	}
+	return true;
+}
+
+function shapesDiffer(leftShapes, rightShapes) {
+	if (!Array.isArray(leftShapes) || !Array.isArray(rightShapes)) return true;
+	if (leftShapes.length !== rightShapes.length) return true;
+	return leftShapes.some((shape, index) => !shapesEqual(shape, rightShapes[index]));
+}
+
 /**
  * Inject header buttons into the Region Legend.
  * @param {object} app  The RegionLegend application instance
@@ -52,10 +83,7 @@ export function injectRegionLegendButtons(app, html) {
 			const shapeData = (region.shapes ?? []).map((s) => foundry.utils.deepClone(s));
 			const merged = mergeShapes(shapeData, ClipperLib);
 			if (!merged) continue;
-			// Skip if total shape count didn't decrease — catches both polygon
-			// unions (fewer non-holes) and hole absorption (holes baked into
-			// polygon boundaries as notches, eliminating separate hole shapes).
-			if (merged.length >= shapeData.length) continue;
+			if (!shapesDiffer(shapeData, merged)) continue;
 			updates.push({ _id: region.id, shapes: merged });
 		}
 

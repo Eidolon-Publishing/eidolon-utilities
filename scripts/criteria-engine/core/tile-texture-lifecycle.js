@@ -1,7 +1,9 @@
 import { normalizeFilePath } from "./tile-targets.js";
 
 const PRELOAD_CONCURRENCY = 2;
-const TEXTURE_CLEANUP_DELAY_MS = 3000;
+const TEXTURE_CLEANUP_DELAY_MS = 60000;
+const TEXTURE_PRELOAD_TIMEOUT_MS = 5000;
+const MAX_EAGER_GPU_UPLOAD_PIXELS = 4096 * 4096;
 
 export function collectTileTextureTransitionSources(scene, collection, tileUpdates) {
 	const previousTextureSources = new Map();
@@ -30,8 +32,13 @@ export async function preloadTexturesThrottled(sources) {
 		while (queue.length > 0) {
 			const src = queue.shift();
 			try {
-				const texture = await loadTexture(src);
-				if (renderer && texture?.baseTexture?.valid) {
+				const texture = await loadTextureWithTimeout(src);
+				if (!texture) continue;
+				const width = Number(texture?.width ?? texture?.baseTexture?.width ?? 0);
+				const height = Number(texture?.height ?? texture?.baseTexture?.height ?? 0);
+				const pixelCount = width * height;
+				const shouldEagerlyUpload = pixelCount > 0 && pixelCount <= MAX_EAGER_GPU_UPLOAD_PIXELS;
+				if (renderer && texture?.baseTexture?.valid && shouldEagerlyUpload) {
 					renderer.texture.bind(texture.baseTexture);
 				}
 				loaded++;
@@ -45,6 +52,15 @@ export async function preloadTexturesThrottled(sources) {
 	const workers = Math.min(PRELOAD_CONCURRENCY, queue.length);
 	await Promise.all(Array.from({ length: workers }, worker));
 	return loaded;
+}
+
+function loadTextureWithTimeout(src) {
+	let timeoutId;
+	const timeout = new Promise((resolve) => {
+		timeoutId = setTimeout(() => resolve(null), TEXTURE_PRELOAD_TIMEOUT_MS);
+	});
+
+	return Promise.race([loadTexture(src), timeout]).finally(() => clearTimeout(timeoutId));
 }
 
 export function scheduleTextureCleanup(scene, previousSources, { log = () => {} } = {}) {

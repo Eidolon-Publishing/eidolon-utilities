@@ -9,7 +9,6 @@ import { CURRENT_SCHEMA_VERSION, getSceneEngineVersion } from "../core/constants
 import { markCurrentVersion } from "../core/state.js";
 import { getIndexingHooks } from "../core/hooks-registry.js";
 import {
-	applyNoLightsHeuristic,
 	resolveConventions,
 	resolvePositionMap,
 	resolvePrimaryPositionMap
@@ -21,6 +20,12 @@ import {
 } from "./bracket-criteria-definitions.js";
 import { buildFileIndex, parseFileTags } from "./bracket-tag-parser.js";
 import { indexTile } from "./bracket-tile-indexer.js";
+import {
+	applyReviewedAxes,
+	assertReviewedWrite,
+	buildAxisReview,
+	createProposalFingerprint
+} from "./bracket-index-review.js";
 import { createLogger } from "../../common/observability/logger.js";
 
 export { registerDefaultConventions } from "./bracket-conventions.js";
@@ -43,7 +48,7 @@ export async function indexScene(scene, options = {}) {
 		scene = null;
 	}
 
-	const { dryRun = false, force = false } = options;
+	const { dryRun = true, force = false } = options;
 	scene = scene ?? game.scenes?.viewed;
 	if (!scene) throw new Error("No scene provided to indexScene.");
 	if (!globalThis.Tagger) throw new Error("Tagger is required to index scene criteria.");
@@ -57,7 +62,22 @@ export async function indexScene(scene, options = {}) {
 	const callerConventions = Boolean(options.conventions);
 	const conventions = resolveConventions(options.conventions);
 	const taggerOpts = { sceneId: scene.id };
-	const primary = resolvePrimaryConvention({ conventions, taggerOpts, callerConventions });
+	let primary = resolvePrimaryConvention({ conventions, taggerOpts });
+	const suggestedPrimaryMap = resolvePrimaryPositionMap(primary.convention, primary.tagCount);
+	let reviewedAxes = null;
+	let labelsByKey = {};
+	if (options.reviewedAxes != null) {
+		const reviewed = applyReviewedAxes({
+			conventions,
+			primaryTag: primary.tag,
+			primaryConvention: primary.convention,
+			tagCount: primary.tagCount,
+			reviewedAxes: options.reviewedAxes
+		});
+		reviewedAxes = reviewed.axes;
+		labelsByKey = reviewed.labelsByKey;
+		primary = { ...primary, convention: reviewed.convention };
+	}
 	const primaryMap = resolvePrimaryPositionMap(primary.convention, primary.tagCount);
 	const criterionOrder = buildCriterionOrder(primaryMap, conventions);
 	const valuesByKey = seedValuesByKey(criterionOrder, conventions, {
@@ -66,23 +86,60 @@ export async function indexScene(scene, options = {}) {
 		resolvePositionMap
 	});
 
-	const tileSummary = await indexConventionTiles({
+	let tileSummary = await indexConventionTiles({
 		conventions,
 		taggerOpts,
 		tagCount: primary.tagCount,
 		primaryMap,
 		valuesByKey,
-		dryRun
+		dryRun: true
 	});
 	await indexUnmatchedTilesWithHooks({
 		scene,
 		conventions,
 		valuesByKey,
-		dryRun
+		dryRun: true
 	});
 
-	const criteria = buildCriteriaDefinitions(criterionOrder, valuesByKey);
+	const criteria = buildCriteriaDefinitions(criterionOrder, valuesByKey, labelsByKey);
+	const axes = buildAxisReview(primary.files, suggestedPrimaryMap, reviewedAxes);
+	const inventory = collectConventionInventory({ conventions, taggerOpts });
+	const proposalFingerprint = await createProposalFingerprint({
+		schemaVersion: CURRENT_SCHEMA_VERSION,
+		sceneId: scene.id,
+		axes,
+		criteria: criteria.map(({ key, label, values, default: defaultValue, order }) => ({
+			key,
+			label,
+			values,
+			default: defaultValue,
+			order
+		})),
+		inventory
+	});
+	assertReviewedWrite({
+		dryRun,
+		hasExplicitConventions: callerConventions,
+		reviewedAxes,
+		proposalFingerprint: options.proposalFingerprint,
+		currentFingerprint: proposalFingerprint
+	});
+
 	if (!dryRun) {
+		tileSummary = await indexConventionTiles({
+			conventions,
+			taggerOpts,
+			tagCount: primary.tagCount,
+			primaryMap,
+			valuesByKey,
+			dryRun: false
+		});
+		await indexUnmatchedTilesWithHooks({
+			scene,
+			conventions,
+			valuesByKey,
+			dryRun: false
+		});
 		await setSceneCriteria(scene, criteria);
 		await markCurrentVersion(scene);
 	}
@@ -98,11 +155,22 @@ export async function indexScene(scene, options = {}) {
 		criteria,
 		state: buildDefaultState(criteria),
 		tiles: tileSummary,
-		overlayMode: hasOverlayTiles({ conventions, primaryConvention: primary.convention, tileSummary })
+		overlayMode: hasOverlayTiles({ conventions, primaryConvention: primary.convention, tileSummary }),
+		review: {
+			status: dryRun ? "preview" : "applied",
+			proposalFingerprint,
+			axes,
+			requiresManualAxes: !reviewedAxes && !callerConventions,
+			writeRequirements: {
+				reviewedAxes: !callerConventions,
+				proposalFingerprint: true,
+				dryRun: false
+			}
+		}
 	};
 }
 
-function resolvePrimaryConvention({ conventions, taggerOpts, callerConventions }) {
+function resolvePrimaryConvention({ conventions, taggerOpts }) {
 	for (const [tag, convention] of conventions) {
 		if (!convention.required) continue;
 
@@ -125,20 +193,28 @@ function resolvePrimaryConvention({ conventions, taggerOpts, callerConventions }
 		}
 
 		return {
-			convention: applyNoLightsHeuristic({
-				conventions,
-				tag,
-				convention,
-				tagCount: sampleTags.length,
-				files,
-				callerConventions
-			}),
+			tag,
+			convention,
 			primaryTile,
+			files,
 			tagCount: sampleTags.length
 		};
 	}
 
 	throw new Error("No required tile convention registered. Register conventions before indexing.");
+}
+
+function collectConventionInventory({ conventions, taggerOpts }) {
+	return Array.from(conventions.keys()).map((tag) => {
+		const tiles = Tagger.getByTag(tag, taggerOpts) ?? [];
+		return {
+			tag,
+			tiles: tiles.map((tile) => ({
+				id: tile.id ?? tile._id ?? null,
+				files: (tile.getFlag("monks-active-tiles", "files") ?? []).map((file) => file?.name ?? null)
+			}))
+		};
+	});
 }
 
 async function indexConventionTiles({

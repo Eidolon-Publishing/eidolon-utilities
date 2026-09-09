@@ -5,7 +5,7 @@ const LABEL_MAP = {
 	nolights: "No Lights"
 };
 
-export function buildCriteriaDefinitions(criterionOrder, valuesByKey) {
+export function buildCriteriaDefinitions(criterionOrder, valuesByKey, labelsByKey = {}) {
 	return criterionOrder.map((key, index) => {
 		const values = [...(valuesByKey[key] ?? new Set())].sort();
 		const hasStandard = values.includes(DEFAULT_BRACKET_VALUE);
@@ -13,7 +13,7 @@ export function buildCriteriaDefinitions(criterionOrder, valuesByKey) {
 
 		const criterion = createSceneCriterion(key);
 		criterion.key = key;
-		criterion.label = LABEL_MAP[key] ?? key.charAt(0).toUpperCase() + key.slice(1);
+		criterion.label = labelsByKey[key] ?? LABEL_MAP[key] ?? key.charAt(0).toUpperCase() + key.slice(1);
 		criterion.values = values.length ? values : [DEFAULT_BRACKET_VALUE];
 		criterion.default = criterion.values.includes(fallbackDefault)
 			? fallbackDefault

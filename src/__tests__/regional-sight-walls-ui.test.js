@@ -65,7 +65,7 @@ describe("regional sight wall multi-select view", () => {
 		});
 
 		expect(html).toContain('name="flags.eidolon-utilities.regionalSightWall.regionUuids"');
-		expect(html).toContain('<input type="hidden" class="eidutil-rsw-empty" name="flags.eidolon-utilities.regionalSightWall.regionUuids" value="">');
+		expect(html).not.toContain('class="eidutil-rsw-empty"');
 		expect(html).toContain("multiple");
 		expect(html).not.toContain("<option");
 	});

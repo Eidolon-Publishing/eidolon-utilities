@@ -1,5 +1,4 @@
 import { getTileConventions, registerTileConvention } from "../core/hooks-registry.js";
-import { parseFileTags } from "./bracket-tag-parser.js";
 
 export function registerDefaultConventions() {
 	registerTileConvention({
@@ -35,30 +34,18 @@ export function resolvePrimaryPositionMap(convention, tagCount) {
 }
 
 export function resolveConventions(inline) {
-	if (!Array.isArray(inline)) return getTileConventions();
-
+	const source = Array.isArray(inline) ? inline : getTileConventions().values();
 	const map = new Map();
-	for (const convention of inline) {
+	for (const convention of source) {
 		if (!convention?.tag) continue;
-		map.set(convention.tag, { ...convention });
+		map.set(convention.tag, {
+			...convention,
+			positionMap: convention.positionMap && typeof convention.positionMap === "object"
+				? { ...convention.positionMap }
+				: convention.positionMap,
+			positionMap4: convention.positionMap4 ? { ...convention.positionMap4 } : convention.positionMap4,
+			valueOverrides: convention.valueOverrides ? structuredClone(convention.valueOverrides) : convention.valueOverrides
+		});
 	}
 	return map;
-}
-
-export function applyNoLightsHeuristic({ conventions, tag, convention, tagCount, files, callerConventions }) {
-	if (callerConventions) return convention;
-	if (tagCount !== 3 || convention.positionMap?.[2] !== "effect") return convention;
-
-	const hasNoLights = files.some((file) => {
-		const tags = parseFileTags(file?.name);
-		return tags?.[2] === "No Lights";
-	});
-	if (!hasNoLights) return convention;
-
-	const remapped = {
-		...convention,
-		positionMap: { ...convention.positionMap, 2: "nolights" }
-	};
-	conventions.set(tag, remapped);
-	return remapped;
 }

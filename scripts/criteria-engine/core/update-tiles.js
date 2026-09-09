@@ -20,6 +20,7 @@ import { createLogger } from "../../common/observability/logger.js";
 
 const logger = createLogger("criteria-engine.tiles");
 const log = (message, context = {}) => logger.debug(message, context);
+const MAX_PRELOAD_TILE_PIXELS = 4096 * 4096;
 
 // ── Tile dependency index ──────────────────────────────────────────────────
 
@@ -108,14 +109,23 @@ export async function updateTiles(state, scene, options = {}) {
 		// Pre-load new textures sequentially to avoid a CPU spike from
 		// decoding many 8K images in parallel. Once cached, Tile.draw()
 		// fetches them instantly instead of triggering concurrent decodes.
-		if (newTextureSources.length > 1) {
+		const hasOversizedTextureUpdate = tileUpdates.some((update) => {
+			if (!update.texture?.src) return false;
+			const tile = scene.tiles?.get?.(update._id) ?? collection?.get?.(update._id);
+			const pixelCount = Number(tile?.width ?? 0) * Number(tile?.height ?? 0);
+			return pixelCount > MAX_PRELOAD_TILE_PIXELS;
+		});
+
+		if (newTextureSources.length > 1 && !hasOversizedTextureUpdate) {
 			const preloaded = await preloadTexturesThrottled(newTextureSources);
 			if (preloaded > 0) {
 				log("Pre-loaded tile textures.", { preloaded, total: newTextureSources.length });
 			}
 		}
 
-		metrics.chunks = await updateDocumentsInChunks(scene, "Tile", tileUpdates, options.chunkSize);
+		const textureUpdateCount = tileUpdates.filter((update) => Boolean(update.texture?.src)).length;
+		const chunkSize = textureUpdateCount > 1 ? 1 : options.chunkSize;
+		metrics.chunks = await updateDocumentsInChunks(scene, "Tile", tileUpdates, chunkSize);
 		metrics.updated = tileUpdates.length;
 
 		// Schedule cleanup of old textures no longer used by any tile.
