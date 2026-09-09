@@ -81,14 +81,12 @@ export async function applyState(newState, scene) {
   const queuedAt = nowMs();
   const previous = applyQueuesBySceneId.get(sceneId) ?? Promise.resolve();
 
-  let currentTask = null;
   const run = previous
     .catch(() => null)
     .then(async () => {
       const queuedMs = nowMs() - queuedAt;
       return applyStateInternal(newState, scene, queuedMs);
     });
-  currentTask = run;
 
   const tracked = run.finally(() => {
     if (applyQueuesBySceneId.get(sceneId) === tracked) {
@@ -98,7 +96,7 @@ export async function applyState(newState, scene) {
 
   // Keep only the latest queued task for this scene id.
   applyQueuesBySceneId.set(sceneId, tracked);
-  return currentTask;
+  return tracked;
 }
 
 export function getVersion(scene) {

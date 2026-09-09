@@ -1,52 +1,44 @@
-/**
- * Checkbox tile → hidden light provider.
- *
- * Mirrors Map UI Presets checkbox behavior so criteria resolution
- * keeps the same light visibility semantics.
- *
- * Self-registers as a hidden light provider via the hooks registry.
- */
+/** Checkbox visibility is an override of authored criteria, evaluated in the target Scene. */
 import { registerHiddenLightProvider } from "../core/hooks-registry.js";
 
 const CHECKBOX_TAGS = ["Checkbox", "Tile", "Settings", "Toggleable Lights"];
-const IGNORE_TAGS = [
-	"Checkbox",
-	"Tile",
-	"Settings",
-	"Toggleable Lights",
-	"Checked",
-	"Unchecked",
-	"Individual"
-];
-
-function buildLightControlsMap() {
-	if (!globalThis.Tagger) return [];
-
-	const checkboxTiles = Tagger.getByTag(CHECKBOX_TAGS) ?? [];
-	const hiddenIds = [];
-
-	for (const tile of checkboxTiles) {
-		if (tile.getFlag("monks-active-tiles", "variables.state") !== "unchecked") continue;
-
-		const lightTags = (Tagger.getTags(tile) ?? []).filter((tag) => !IGNORE_TAGS.includes(tag));
-		const ignore = (Tagger.getByTag("Disable Automation") ?? []).concat(Tagger.getByTag("Settings") ?? []);
-		const lights = Tagger.getByTag(lightTags, { ignore }) ?? [];
-
-		for (const light of lights) {
-			if (light?._id) hiddenIds.push(light._id);
-		}
-	}
-
-	return hiddenIds;
-}
+const IGNORE_TAGS = new Set([
+  ...CHECKBOX_TAGS, "Checked", "Unchecked", "Individual", "All"
+]);
 
 /**
- * Register the checkbox light provider with the hooks registry.
- * Called once during module initialization.
+ * All is a master marker, not a light tag. Remaining tags still restrict legacy groups.
+ * A master with no remaining filters controls every criteria-managed Scene light;
+ * updatePlaceables owns criteria eligibility and restores the authored state on release.
  */
-export function registerCheckboxLightProvider() {
-	registerHiddenLightProvider(buildLightControlsMap);
+export function buildLightControlsMap(scene = globalThis.game?.scenes?.viewed) {
+  if (!scene?.id || !globalThis.Tagger) return [];
+  const sceneOptions = {sceneId: scene.id};
+  const controls = Tagger.getByTag(CHECKBOX_TAGS, sceneOptions) ?? [];
+  const excluded = new Set([
+    ...(Tagger.getByTag("Disable Automation", sceneOptions) ?? []),
+    ...(Tagger.getByTag("Settings", sceneOptions) ?? [])
+  ].map(document => document.id ?? document._id));
+  const sceneLights = new Set(Array.from(scene.lights ?? [], light => light.id ?? light._id));
+  const hiddenIds = new Set();
+
+  for (const tile of controls) {
+    if (tile.getFlag("monks-active-tiles", "variables.state") !== "unchecked") continue;
+    const tags = Tagger.getTags(tile) ?? [];
+    const filters = tags.filter(tag => !IGNORE_TAGS.has(tag));
+    // A malformed group must not accidentally become a master switch.
+    if (!filters.length && !tags.includes("All")) continue;
+    const lights = filters.length
+      ? Tagger.getByTag(filters, sceneOptions) ?? []
+      : scene.lights ?? [];
+    for (const light of lights) {
+      const id = light.id ?? light._id;
+      if (sceneLights.has(id) && !excluded.has(id)) hiddenIds.add(id);
+    }
+  }
+  return Array.from(hiddenIds);
 }
 
-// Also export for backward compatibility
-export { buildLightControlsMap };
+export function registerCheckboxLightProvider() {
+  registerHiddenLightProvider(buildLightControlsMap);
+}

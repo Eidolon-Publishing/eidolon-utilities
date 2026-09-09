@@ -53,7 +53,7 @@ export async function updatePlaceables(state, scene, options = {}) {
 		return metrics;
 	}
 
-	const hiddenIds = getHiddenLightIds();
+	const hiddenIds = getHiddenLightIds(scene);
 	const collectionsByType = new Map(
 		PLACEABLE_TYPES.map((type) => [type, scene.getEmbeddedCollection(type) ?? []])
 	);

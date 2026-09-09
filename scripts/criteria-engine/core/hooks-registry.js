@@ -16,7 +16,8 @@ const hiddenLightProviders = [];
 
 /**
  * Register a callback that returns an array of light document IDs
- * that should be forced hidden during criteria resolution.
+ * that should be forced hidden during criteria resolution. The callback receives
+ * the target Scene; existing callbacks which take no arguments remain supported.
  */
 export function registerHiddenLightProvider(provider) {
 	if (typeof provider !== "function") return;
@@ -32,11 +33,11 @@ export function unregisterHiddenLightProvider(provider) {
 /**
  * Collect hidden light IDs from all registered providers.
  */
-export function getHiddenLightIds() {
+export function getHiddenLightIds(scene = globalThis.game?.scenes?.viewed) {
 	const ids = new Set();
 	for (const provider of hiddenLightProviders) {
 		try {
-			const result = provider();
+			const result = provider(scene);
 			if (Array.isArray(result)) {
 				for (const id of result) {
 					if (id) ids.add(id);
