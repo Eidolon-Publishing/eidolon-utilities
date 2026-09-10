@@ -16,6 +16,9 @@ import "../styles/soft-light.css";
 import "../styles/directional-teleport.css";
 import "../styles/regional-sight-walls.css";
 
+// Core compatibility is registered before feature hooks.
+import "../scripts/runtime-compat/index.js";
+
 // Feature modules - preserve existing load order
 import "../scripts/time-triggers/index.js";
 import "../scripts/scene-criteria/index.js";

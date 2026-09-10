@@ -59,3 +59,46 @@ Pending source work was committed first as `5351cab`; the teleport fix was devel
 All three hosts served the verified bundle SHA-256 `c409936a23cdb2a29a2346799f617bcdcdc2fba59f6bf0fc8f46347f7e249e6d`. Transport reports recorded no uncaught page errors. The v14 rejection checks cover destination creation, combat update and origin deletion vetoes. The event checks cover cardinal entry filtering, directional exit, elevator activation and forced-arrival loop prevention.
 
 Private reports, logs and their hash index are retained in `/home/talanor/projects/talanor/foundry-variant-hub/.tmp/worktrees/scene-compatibility/.tmp/eidolon-teleport-2026-09-09`. Local dependency installation required `npm ci --ignore-scripts --no-bin-links --no-audit --no-fund` because the module's mounted filesystem does not support executable symlinks. The probes use the installed Chromium channel; neither package manifests nor the lockfile changed.
+
+
+## Foundry 14.367 cold Region geometry
+
+Version 1.11.14 installs a build-specific adapter before feature initialization.
+Core `RegionDocument.segmentizeMovementPath` can read an uninitialized private
+polygon tree during teleport segmentation. GM rendering often initializes it;
+hidden Regions on a freshly joined player client do not reliably do so. A clone
+of a rendered Region can inherit its cache and is not a valid cold-cache repro.
+
+The adapter invokes the public lazy `polygonTree` getter immediately before
+nonempty segmentation. Core still owns geometry construction, invalidation,
+segment results, movement events and permissions. No Scene data is rewritten,
+no movement is retried, and errors propagate normally. Registration is
+idempotent and emits one structured installation log per client. A missing core
+contract produces a warning and leaves the method untouched.
+
+This adapter applies only to the reproduced `14.367` runtime. It does not run on
+v12/v13, earlier unqualified builds, or later builds. Reassess the cold-geometry
+reproduction and player transport checks when qualifying another core version;
+remove the adapter when the supported runtime initializes geometry itself.
+
+A read-only reproduction on a loaded Scene containing a rectangular Region:
+
+```js
+const region = new CONFIG.Region.documentClass(source.toObject(), { parent: source.parent });
+const waypoints = [
+  { x: 3000, y: 8500, elevation: 0 },
+  { x: 4200, y: 5800, elevation: 0, teleport: true }
+];
+region.segmentizeMovementPath(waypoints, [{ x: 0, y: 0 }], 0);
+```
+
+Choose coordinates and elevation spanning the source Region. Before the adapter,
+a fresh document reproduces the `testPoint` TypeError. Accessing its public
+`polygonTree` getter first permits the identical segmentation. The reproduction
+creates no database documents. No upstream issue has been submitted.
+
+Verification on the actual Tower includes a freshly joined non-GM owner moving
+through all four native floors and back, active vision, linked roof occlusion,
+and following a GM-delegated companion transfer. All six checks pass with no
+uncaught browser errors. The module's 779 tests and architecture/build checks
+pass; regression coverage explicitly proves v12/v13 are untouched.
