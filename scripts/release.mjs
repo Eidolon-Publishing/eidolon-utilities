@@ -14,7 +14,7 @@ import { readFile, writeFile, copyFile, mkdir, rm } from "node:fs/promises";
 import { execSync } from "node:child_process";
 import path from "node:path";
 
-const REPO = "Eidolon-Publishing/eidolon-utilities";
+const REPO = "Talanor/eidolon-utilities";
 const RELEASE_DIR = "release";
 
 function bumpVersion(current, type) {
@@ -54,6 +54,8 @@ async function main() {
   // Update module.json
   const mod = JSON.parse(await readFile("module.json", "utf-8"));
   mod.version = newVersion;
+  mod.url = `https://github.com/${REPO}`;
+  mod.manifest = `${mod.url}/releases/latest/download/module.json`;
   mod.download = `https://github.com/${REPO}/releases/download/${tag}/eidolon-utilities.zip`;
   await writeFile("module.json", JSON.stringify(mod, null, 2) + "\n");
   console.log("Updated: module.json");

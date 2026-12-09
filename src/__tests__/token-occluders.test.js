@@ -15,8 +15,6 @@ globalThis.foundry = {
 
 			const ta = ((delta.x * s.y) - (delta.y * s.x)) / denom;
 			const tb = ((delta.x * r.y) - (delta.y * r.x)) / denom;
-			if (ta <= epsilon || ta >= 1 - epsilon) return null;
-			if (tb <= epsilon || tb >= 1 - epsilon) return null;
 
 			return {
 				x: a0.x + (ta * r.x),
@@ -27,11 +25,13 @@ globalThis.foundry = {
 		},
 	},
 	canvas: {
-		edges: {
-			Edge: class Edge {},
-			PolygonVertex: {
-				fromPoint(point) {
-					return point;
+		geometry: {
+			edges: {
+				Edge: class Edge {},
+				PolygonVertex: {
+					fromPoint(point) {
+						return point;
+					},
 				},
 			},
 		},
@@ -206,11 +206,21 @@ describe("getTokenTestPoints", () => {
 });
 
 describe("inspectWallIntersection", () => {
+	it.each([
+		["behind the viewer", [5, -5, 5, 5], { x: 10, y: 0 }, { x: 20, y: 0 }],
+		["beyond the target", [25, -5, 25, 5], { x: 10, y: 0 }, { x: 20, y: 0 }],
+		["outside the wall segment", [15, 5, 15, 10], { x: 10, y: 0 }, { x: 20, y: 0 }],
+		["the distant Carnival tent", [6324, 4488, 6732, 4488], { x: 4386, y: 8874 }, { x: 4590, y: 9486 }],
+	])("does not occlude when the infinite-line intersection is %s", (_label, c, source, target) => {
+		const wall = { document: { id: "outside-segment", c } };
+		expect(inspectWallIntersection(wall, source, target).blocks).toBe(false);
+	});
+
 	it("uses a wall edge intersection when available", () => {
 		const wall = {
 			document: { id: "wall-a", c: [5, -5, 5, 5] },
 			edge: {
-				getIntersection: () => ({ x: 5, y: 0, t1: 0.5 }),
+				getIntersection: vi.fn(() => ({ x: 5, y: 0, t1: 0.5 })),
 			},
 			canRayIntersect: ({ angle }) => angle > 0,
 		};
@@ -220,6 +230,7 @@ describe("inspectWallIntersection", () => {
 		expect(result.blocks).toBe(true);
 		expect(result.intersectionRatio).toBe(0.5);
 		expect(result.reason).toBe("intersects-and-direction-allows");
+		expect(wall.edge.getIntersection).toHaveBeenCalledOnce();
 	});
 
 	it("falls back to geometry helpers when no wall edge exists", () => {

@@ -72,8 +72,8 @@ export function inspectWallIntersection(wallPlaceable, source, target) {
 }
 
 function getWallIntersection(edge, source, target, coords) {
-	const EdgeClass = globalThis.foundry?.canvas?.edges?.Edge;
-	const VertexClass = globalThis.foundry?.canvas?.edges?.PolygonVertex;
+	const EdgeClass = globalThis.foundry?.canvas?.geometry?.edges?.Edge;
+	const VertexClass = globalThis.foundry?.canvas?.geometry?.edges?.PolygonVertex;
 	if (edge && EdgeClass && VertexClass?.fromPoint) {
 		const rayEdge = new EdgeClass(
 			VertexClass.fromPoint(source),
@@ -83,13 +83,16 @@ function getWallIntersection(edge, source, target, coords) {
 		return edge.getIntersection(rayEdge) ?? null;
 	}
 
-	return globalThis.foundry?.utils?.lineLineIntersection?.(
+	const intersection = globalThis.foundry?.utils?.lineLineIntersection?.(
 		{ x: coords[0], y: coords[1] },
 		{ x: coords[2], y: coords[3] },
 		source,
 		target,
 		{ t1: true },
 	) ?? null;
+	if (!intersection || intersection.t0 < 0 || intersection.t0 > 1
+		|| intersection.t1 < 0 || intersection.t1 > 1) return null;
+	return intersection;
 }
 
 function dedupePoints(points) {

@@ -20691,24 +20691,25 @@ function hv(e, t, n) {
 }
 l(hv, "inspectWallIntersection");
 function Z_(e, t, n, i) {
-  var s, a, c, u, d, f, h, m, g;
-  const r = (c = (a = (s = globalThis.foundry) == null ? void 0 : s.canvas) == null ? void 0 : a.edges) == null ? void 0 : c.Edge, o = (f = (d = (u = globalThis.foundry) == null ? void 0 : u.canvas) == null ? void 0 : d.edges) == null ? void 0 : f.PolygonVertex;
+  var a, c, u, d, f, h, m, g, p, v, b;
+  const r = (d = (u = (c = (a = globalThis.foundry) == null ? void 0 : a.canvas) == null ? void 0 : c.geometry) == null ? void 0 : u.edges) == null ? void 0 : d.Edge, o = (g = (m = (h = (f = globalThis.foundry) == null ? void 0 : f.canvas) == null ? void 0 : h.geometry) == null ? void 0 : m.edges) == null ? void 0 : g.PolygonVertex;
   if (e && r && (o != null && o.fromPoint)) {
-    const p = new r(
+    const w = new r(
       o.fromPoint(t),
       o.fromPoint(n),
       { type: "sight" }
     );
-    return e.getIntersection(p) ?? null;
+    return e.getIntersection(w) ?? null;
   }
-  return ((g = (m = (h = globalThis.foundry) == null ? void 0 : h.utils) == null ? void 0 : m.lineLineIntersection) == null ? void 0 : g.call(
-    m,
+  const s = ((b = (v = (p = globalThis.foundry) == null ? void 0 : p.utils) == null ? void 0 : v.lineLineIntersection) == null ? void 0 : b.call(
+    v,
     { x: i[0], y: i[1] },
     { x: i[2], y: i[3] },
     t,
     n,
     { t1: !0 }
   )) ?? null;
+  return !s || s.t0 < 0 || s.t0 > 1 || s.t1 < 0 || s.t1 > 1 ? null : s;
 }
 l(Z_, "getWallIntersection");
 function e$(e) {
